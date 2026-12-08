@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="assets/js/core/portal_migrate.js"></script><script src="assets/js/core/portal_sw_register.js"></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auslan</title>
+<style>
+    :root { --portal-green: #ffffff; --portal-green-soft: #d9d9d9; --portal-red: #ff3f3f; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #000; color: var(--portal-green); font-family: Arial, Helvetica, sans-serif; }
+    body { display: flex; flex-direction: column; overflow: hidden; }
+    button { font-family: inherit; color: var(--portal-green); background: #000; border: 1px solid var(--portal-green); font-weight: bold; letter-spacing: 2.5px; text-transform: uppercase; cursor: pointer; transition: .15s; }
+    button:hover:not(:disabled) { background: var(--portal-green); color: #000; box-shadow: 0 0 12px var(--portal-green); }
+    button:disabled { opacity: .4; cursor: default; }
+
+    #header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 24px; border-bottom: 2px solid var(--portal-green); flex-shrink: 0;
+        box-shadow: 0 0 12px var(--portal-green), inset 0 0 6px color-mix(in srgb, var(--portal-green) 8%, transparent); }
+    #title { font-size: 28px; font-weight: bold; letter-spacing: 8px; text-shadow: 0 0 10px var(--portal-green), 0 0 2px var(--portal-green); }
+    #sub { font-size: 10px; letter-spacing: 2px; color: var(--portal-green-soft); text-shadow: 0 0 4px var(--portal-green-soft); margin-top: 5px; }
+    #btn-settings, #btn-back { padding: 10px 20px; font-size: 12px; }
+
+    #main { flex: 1; display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+    .col { padding: 16px; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+    #left { border-right: 1px solid color-mix(in srgb, var(--portal-green) 40%, transparent); }
+    .cap { font-size: 10px; letter-spacing: 3px; color: var(--portal-green-soft); opacity: .8; }
+
+    #imgbox { position: relative; flex: 1; min-height: 0; border: 1px solid var(--portal-green); box-shadow: 0 0 12px color-mix(in srgb, var(--portal-green) 45%, transparent), inset 0 0 8px color-mix(in srgb, var(--portal-green) 8%, transparent); display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; }
+    #imgbox.drag { background: #222; }
+    #imgbox .label { font-size: 12px; letter-spacing: 4px; font-weight: bold; text-align: center; padding: 20px; pointer-events: none; opacity: .75; text-shadow: 0 0 8px var(--portal-green); }
+    #imgbox img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; display: none; }
+    #imgbox video, #overlay { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); background: #000; display: none; }
+    #overlay { background: transparent; pointer-events: none; }
+    #badge { position: absolute; left: 10px; bottom: 10px; background: #000; border: 1px solid var(--portal-green); box-shadow: 0 0 10px var(--portal-green); padding: 5px 12px; font-weight: bold; font-size: 18px; letter-spacing: 3px; display: none; }
+    #busy { position: absolute; inset: 0; background: rgba(0,0,0,.88); display: none; align-items: center; justify-content: center; text-align: center; font-weight: bold; letter-spacing: 1.5px; padding: 20px; line-height: 1.6; }
+
+    .big { padding: 16px; font-size: 12px; }
+
+    #text { flex: 1; min-height: 0; overflow-y: auto; border: 1px solid var(--portal-green); box-shadow: 0 0 12px color-mix(in srgb, var(--portal-green) 45%, transparent), inset 0 0 8px color-mix(in srgb, var(--portal-green) 8%, transparent); padding: 16px; font-size: 22px; font-weight: bold; letter-spacing: 2px; line-height: 1.5; outline: none; white-space: pre-wrap; word-break: break-word; text-shadow: 0 0 6px color-mix(in srgb, var(--portal-green) 60%, transparent); }
+    #text:empty::before { content: attr(data-ph); font-weight: normal; font-size: 13px; letter-spacing: 3px; opacity: .4; text-transform: uppercase; }
+
+    /* settings */
+    #settings { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 10; }
+    #panel { background: #000; border: 1px solid var(--portal-green); box-shadow: 0 0 18px color-mix(in srgb, var(--portal-green) 55%, transparent); width: min(540px, 94vw); max-height: 92vh; overflow-y: auto; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+    #panel h2 { margin: 0; font-size: 18px; letter-spacing: 8px; text-shadow: 0 0 10px var(--portal-green); border-bottom: 1px solid var(--portal-green); padding-bottom: 12px; }
+    .row { display: flex; flex-direction: column; gap: 7px; font-size: 13px; }
+    .row > b { font-size: 11px; letter-spacing: 2.5px; text-transform: uppercase; }
+    .row small { opacity: .6; line-height: 1.5; color: var(--portal-green-soft); }
+    .row .inline { display: flex; gap: 10px; align-items: center; }
+    .row button { padding: 9px 14px; font-size: 11px; }
+    input[type=range] { flex: 1; accent-color: var(--portal-green); }
+    input[type=checkbox] { accent-color: var(--portal-green); }
+    select { background: #000; color: var(--portal-green); border: 1px solid var(--portal-green); padding: 8px; font-size: 12px; letter-spacing: 1px; width: 100%; outline: none; }
+    hr { border: 0; border-top: 1px solid var(--portal-green); opacity: .3; width: 100%; margin: 0; }
+    ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-track { background: #000; } ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--portal-green) 40%, transparent); }
+    @media (max-width: 720px) { #header { flex-wrap: nowrap; gap: 6px; padding: 8px 10px; } #sub, #status, #header > div > #sub { display: none !important; } #btn-settings, #btn-back { padding: 8px 10px; font-size: 11px; letter-spacing: 1px; } #main { grid-template-columns: 1fr; overflow-y: auto; } #left { border-right: 0; } #imgbox { min-height: 300px; } #text { min-height: 160px; } #title { font-size: 20px; letter-spacing: 5px; } }
+
+    /* ---- extra polish ---- */
+    #header::after { content: ''; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: linear-gradient(90deg, transparent, var(--portal-green), transparent); opacity: .0; }
+    #header { position: relative; }
+    #status { display: flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: 3px; color: var(--portal-green-soft); margin-left: auto; margin-right: 8px; }
+    #status i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--portal-green); background: transparent; }
+    #hc { letter-spacing: 3px; order: 2; } #status::after { order: 1; } #status i { order: 0; }
+    #hc:not(:empty)::before { content: '/'; margin-right: 8px; opacity: .5; }
+    #status::after { content: 'STANDBY'; }
+    body.live #status::after { content: 'LIVE'; color: var(--portal-green); text-shadow: 0 0 8px var(--portal-green); }
+    body.live #status i { background: var(--portal-green); box-shadow: 0 0 10px var(--portal-green); animation: pulse 1.4s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: .25; } }
+    .ico::before { content: ''; display: inline-block; width: 15px; height: 15px; margin-right: 10px; vertical-align: -3px; background: currentColor; -webkit-mask: var(--m) center/contain no-repeat; mask: var(--m) center/contain no-repeat; }
+    #btn-start { --m: var(--i-play, url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%204l13%208-13%208z%22/%3E%3C/svg%3E")); }
+    body.live #btn-start { --m: var(--i-stop, url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%225%22%20y%3D%225%22%20width%3D%2214%22%20height%3D%2214%22/%3E%3C/svg%3E")); }
+    #btn-read { --m: var(--i-volume, url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%209v6h4l5%204V5L8%209z%22/%3E%3Cpath%20d%3D%22M16.5%208.5a5%205%200%200%201%200%207M19%206a8.5%208.5%200%200%201%200%2012%22/%3E%3C/svg%3E")); }
+    #btn-settings { --m: var(--i-gear, url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%223%22/%3E%3Cpath%20d%3D%22M12%202v3M12%2019v3M2%2012h3M19%2012h3M4.9%204.9l2.1%202.1M17%2017l2.1%202.1M4.9%2019.1L7%2017M17%207l2.1-2.1%22/%3E%3C/svg%3E")); }
+    #imgbox::before { content: ''; position: absolute; inset: 10px; z-index: 3; pointer-events: none;
+        background:
+          linear-gradient(var(--portal-green),var(--portal-green)) top left/22px 1px no-repeat, linear-gradient(var(--portal-green),var(--portal-green)) top left/1px 22px no-repeat,
+          linear-gradient(var(--portal-green),var(--portal-green)) top right/22px 1px no-repeat, linear-gradient(var(--portal-green),var(--portal-green)) top right/1px 22px no-repeat,
+          linear-gradient(var(--portal-green),var(--portal-green)) bottom left/22px 1px no-repeat, linear-gradient(var(--portal-green),var(--portal-green)) bottom left/1px 22px no-repeat,
+          linear-gradient(var(--portal-green),var(--portal-green)) bottom right/22px 1px no-repeat, linear-gradient(var(--portal-green),var(--portal-green)) bottom right/1px 22px no-repeat;
+        }
+    #badge { z-index: 4; } #busy { z-index: 5; }
+    #imglabel:not(:empty)::before { content: ''; display: block; width: 64px; height: 64px; margin: 0 auto 18px; background: var(--portal-green); filter: drop-shadow(0 0 8px var(--portal-green)); opacity: .85;
+        -webkit-mask: var(--i-hand, url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%2013V5.5a1.5%201.5%200%200%201%203%200V11M11%2010V3.5a1.5%201.5%200%200%201%203%200V11M14%2010V5a1.5%201.5%200%200%201%203%200v8M8%2013l-1.6-2.3a1.5%201.5%200%200%200-2.4%201.8L7%2018c1.2%202.2%203%203%205%203%203.5%200%205-2.4%205-5.5V13%22/%3E%3C/svg%3E")) center/contain no-repeat; mask: var(--i-hand, url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%2013V5.5a1.5%201.5%200%200%201%203%200V11M11%2010V3.5a1.5%201.5%200%200%201%203%200V11M14%2010V5a1.5%201.5%200%200%201%203%200v8M8%2013l-1.6-2.3a1.5%201.5%200%200%200-2.4%201.8L7%2018c1.2%202.2%203%203%205%203%203.5%200%205-2.4%205-5.5V13%22/%3E%3C/svg%3E")) center/contain no-repeat; }
+    #badge { font-size: 26px; padding: 6px 16px; }
+    .row { border: 1px solid color-mix(in srgb, var(--portal-green) 22%, transparent); padding: 14px; transition: border-color .15s; }
+    .row:hover { border-color: color-mix(in srgb, var(--portal-green) 60%, transparent); }
+    #panel hr { display: none; }
+    #panel { animation: rise .18s ease-out; }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+    #text { counter-reset: none; }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+    :focus-visible { outline: 2px solid var(--portal-green); outline-offset: 3px; }
+    #fixrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    #fixrow button { padding: 9px 14px; font-size: 11px; }
+    #fixrow select { width: auto; min-width: 110px; padding: 8px; }
+    #fixmsg { font-size: 11px; letter-spacing: 2px; color: var(--portal-green-soft); }
+    #tip { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 4; background: #000; border: 1px solid var(--portal-green); box-shadow: 0 0 10px var(--portal-green); padding: 6px 14px; font-size: 11px; letter-spacing: 2px; display: none; white-space: nowrap; }
+    #badge.unsure { font-size: 14px; letter-spacing: 3px; border-style: dashed; opacity: .85; }
+    #conf-bar { position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; z-index: 4; background: transparent; }
+    #conf-bar i { display: block; height: 100%; width: 0; background: var(--portal-green); box-shadow: 0 0 8px var(--portal-green); transition: width .1s; }
+    .priv { line-height: 1.6; }
+
+    #sugg { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; min-height: 0; }
+    #sugg:not(:empty) { margin-top: -4px; }
+    #sugg .lbl { font-size: 10px; letter-spacing: 3px; color: var(--portal-green-soft); }
+    #sugg button { padding: 7px 12px; font-size: 11px; }
+    #mlist .item { display: flex; align-items: center; gap: 10px; font-size: 12px; letter-spacing: 1px; }
+    #mlist button { padding: 4px 10px; font-size: 10px; margin-left: auto; }
+    #btn-clear, #btn-close { padding: 9px 16px; font-size: 11px; }
+    body.mirror #imgbox video, body.mirror #overlay { transform: translate(-50%,-50%) scaleX(-1); }
+    #prac-out .line { display: flex; justify-content: space-between; font-size: 12px; letter-spacing: 1px; padding: 3px 0; border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 15%, transparent); }
+    #prac-out .tot { font-size: 15px; letter-spacing: 3px; margin: 6px 0; }
+    #prac-out button { margin-top: 8px; }
+    #setup { position: fixed; inset: 0; background: rgba(0,0,0,.92); display: none; align-items: center; justify-content: center; z-index: 12; padding: 16px; }
+    #setup-panel { background: #000; border: 1px solid var(--portal-green); box-shadow: 0 0 18px color-mix(in srgb, var(--portal-green) 55%, transparent); width: min(520px, 100%); max-height: 94vh; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; animation: rise .18s ease-out; }
+    #setup-panel h2 { margin: 0; font-size: 22px; letter-spacing: 10px; text-shadow: 0 0 10px var(--portal-green); border-bottom: 1px solid var(--portal-green); padding-bottom: 12px; }
+    #setup-panel p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--portal-green-soft); }
+    #setup-panel .q { font-size: 11px; letter-spacing: 2.5px; font-weight: bold; text-transform: uppercase; color: var(--portal-green); }
+    #setup-panel .acts { display: flex; gap: 10px; flex-wrap: wrap; }
+    #setup-panel .acts button { padding: 12px 18px; font-size: 12px; }
+    #btn-back { --m: var(--i-arrow-left); }
+    #btn-undo { --m: var(--i-rotate-left); }
+    #btn-fix { --m: var(--i-pencil); }
+    #btn-tidy { --m: var(--i-broom); }
+    #btn-copy { --m: var(--i-clipboard); }
+    #btn-savetxt { --m: var(--i-save); }
+    #btn-practice { --m: var(--i-target); }
+    #btn-export { --m: var(--i-save); }
+    #btn-import { --m: var(--i-upload); }
+    #btn-newprof { --m: var(--i-plus); }
+    #btn-delprof { --m: var(--i-trash); }
+    #btn-wipe { --m: var(--i-trash); }
+    #btn-motion { --m: var(--i-hand); }
+    #btn-fixok { --m: var(--i-check); }
+    #fixrow button.ico::before, .row button.ico::before { width: 13px; height: 13px; margin-right: 8px; vertical-align: -2px; }
+    #coach { display: none; flex: 1; min-height: 0; position: relative; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 24px; border: 1px solid var(--portal-green); box-shadow: 0 0 12px color-mix(in srgb, var(--portal-green) 45%, transparent), inset 0 0 8px color-mix(in srgb, var(--portal-green) 8%, transparent); font-size: 14px; font-weight: bold; letter-spacing: 2px; line-height: 1.8; overflow: hidden; }
+    #coach-body { width: 100%; }
+    #coach b[style*="font-size"] { display: block; font-size: clamp(56px, 9vw, 110px) !important; line-height: 1.15; letter-spacing: 8px; margin: 6px 0; text-shadow: 0 0 14px var(--portal-green); }
+    #coach b { color: var(--portal-green); }
+    #coach .big { margin: 14px 6px 0 !important; padding: 12px 22px; font-size: 12px; }
+    #coach-bar { display: none; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: color-mix(in srgb, var(--portal-green) 15%, transparent); }
+    #coach-bar i { display: block; height: 100%; width: 0; background: var(--portal-green); box-shadow: 0 0 8px var(--portal-green); transition: width .1s linear; }
+    body.coaching #coach { display: flex; }
+    body.coaching #fixrow, body.coaching #sugg, body.coaching #text, body.coaching #cap-text { display: none !important; }
+    body.coaching #badge, body.coaching #conf-bar { display: none !important; }
+    #status { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    #sub, #title { white-space: nowrap; }
+    #btn-settings, #btn-back { white-space: nowrap; flex-shrink: 0; }
+    #coach b.done { font-size: 30px; letter-spacing: 6px; text-shadow: 0 0 10px var(--portal-green); margin: 4px 0; }
+</style>
+<script src="assets/js/core/portal_site_icons.js"></script>
+<script src="assets/js/core/portal_dialog.js"></script>
+</head>
+<body>
+
+<div id="header"><div><div id="title">AUSLAN</div><div id="sub">FINGERSPELLING EXTENSION</div></div><div id="status"><i></i><span id="hc"></span></div><button id="btn-back" class="ico" title="Back to Portal">Back</button><button id="btn-settings" class="ico">Settings</button></div>
+
+<div id="main">
+    <div class="col" id="left">
+        <div class="cap">CAMERA</div>
+        <div id="imgbox" title="Click to choose a photo of a sign, or drop one here">
+            <video id="video" playsinline muted></video>
+            <canvas id="overlay"></canvas>
+            <img id="photo" alt="">
+            <div class="label" id="imglabel">IMAGE INPUT SECTION</div>
+            <div id="badge"></div>
+            <div id="tip" role="status"></div>
+            <div id="conf-bar"><i></i></div>
+            <div id="busy"></div>
+        </div>
+        <button class="big ico" id="btn-start">Start Conversation</button>
+    </div>
+    <div class="col" id="right">
+        <div class="cap" id="cap-text">TRANSLATION</div>
+        <div id="fixrow"><button id="btn-undo" title="Alt+Z">Undo letter</button><button id="btn-fix" title="Alt+F">Fix last letter</button><button id="btn-tidy" title="Make it a proper sentence">Tidy sentence</button><button id="btn-copy">Copy text</button><button id="btn-savetxt">Save text file</button><span id="fixbox" style="display:none"><select id="fix-letter" aria-label="Correct letter"></select> <button id="btn-fixok">Apply</button></span><span id="fixmsg" role="status"></span></div>
+        <div id="text" role="textbox" aria-label="Translation" aria-live="polite" contenteditable="plaintext-only" spellcheck="false" data-ph="Signs you make will be typed here..."></div>
+        <div id="sugg" aria-live="polite"></div>
+        <div id="coach" role="status" aria-live="polite"><div id="coach-body"></div><div id="coach-bar"><i></i></div></div>
+        <button class="big ico" id="btn-read">Read Aloud</button>
+    </div>
+</div>
+
+<input type="file" id="file-photo" accept="image/*" hidden>
+<input type="file" id="file-folder" webkitdirectory directory multiple hidden>
+
+<div id="setup" role="dialog" aria-modal="true" aria-label="Auslan setup"><div id="setup-panel"></div></div>
+
+<div id="settings">
+    <div id="panel">
+        <h2>SETTINGS</h2>
+
+        <div class="row">
+            <b>Sign pictures</b>
+            <div id="train-status">Checking...</div>
+            <div class="inline">
+                <button id="btn-folder">Choose dataset folder</button>
+                <button id="btn-forget">Forget training</button>
+            </div>
+            <small>Pick the folder that contains the 0-9 and A-Z folders. It only needs doing once, the result is saved in this browser.</small>
+        </div>
+
+        <div class="row">
+            <b>Pictures used per sign: <span id="v-per">100</span></b>
+            <input type="range" id="per" min="20" max="300" step="20" value="100">
+            <small>Each sign has 2000 pictures. More is more accurate but slower to learn and uses more memory. 100 to 200 is a good range.</small>
+        </div>
+
+        <div class="row">
+            <b>Teach it with my camera (recommended)</b>
+            <div class="inline"><select id="guide-set"><option value="letters">Letters A to Z</option><option value="numbers">Numbers 0 to 9</option><option value="all">Everything</option></select><button id="btn-guide">Guided teaching</button></div>
+            <small>It walks you through each one: 3 second countdown, then it records while you hold the sign. For signs where your hands overlap or touch, move them a little and keep both in view. It finishes with SPACE and REST, which stop it typing while your hands move between signs. Start a conversation first so the camera is on. Take your time and move your hands a little while each one records.</small>
+        </div>
+
+        <div class="row">
+            <b>Teach one</b>
+            <div class="inline">
+                <select id="teach-letter"></select>
+                <button id="btn-teach">Record</button>
+            </div>
+            <small>This is the most reliable way to teach it. Start a conversation so the camera is on, pick the letter, make the sign with your hands in view and press Record. Move your hands a little during recording so it learns the sign from different angles.</small>
+            <div id="teach-status"></div>
+        </div>
+
+        <div class="row">
+            <b>Check my lessons</b>
+            <button id="btn-check">Check my lessons</button>
+            <small>Finds signs it keeps mixing up or that the hand finder sees unevenly (for example when your hands overlap). Signs that need work are listed so you can record them again.</small>
+            <div id="check-out" style="line-height:1.6"></div>
+        </div>
+
+        <hr>
+
+        <div class="row">
+            <label class="inline"><input type="checkbox" id="use-cnn"> <b>Also use the dataset pictures</b></label>
+            <small>Off by default. The dataset pictures are one person in one room, so on a different camera and background they tend to guess the same letter. Turn on only if it helps you.</small>
+        </div>
+
+        <div class="row">
+            <b>Confidence needed: <span id="v-conf">60</span>%</b>
+            <input type="range" id="conf" min="30" max="95" step="5" value="60">
+        </div>
+
+        <div class="row">
+            <b>Sign match strictness: <span id="v-strict">3</span></b>
+            <input type="range" id="strict" min="1.5" max="8" step="0.5" value="3">
+            <small>Lower ignores anything that is not very close to a sign you taught it, which stops it typing while your hands move between signs. If it stops typing real signs, raise it.</small>
+        </div>
+
+        <div class="row">
+            <b>Hold a sign for: <span id="v-hold">1.0</span> s</b>
+            <input type="range" id="hold" min="0" max="30" step="1" value="10">
+            <small>How long a sign must be held before the letter is typed. 0 types it as soon as it is recognised.</small>
+            <b style="margin-top:8px">Repeat a held sign every: <span id="v-repeat">Off</span></b>
+            <input type="range" id="repeat" min="0" max="40" step="1" value="0" aria-label="Repeat a held sign every">
+            <small>For double and triple letters, like the OO in ZOO or the LL in HELLO. Keep holding the same sign and it types the letter again after this long, and again each time this long passes. 0 turns it off. You can also move your hand a little away and back to type the same letter twice.</small>
+        </div>
+
+        <hr>
+
+        <div class="row">
+            <b>Voice</b>
+            <select id="voice"></select>
+            <div class="inline"><span>Speed</span><input type="range" id="rate" min="5" max="15" step="1" value="10"></div>
+        </div>
+
+        <div class="row">
+            <b>Motion signs</b>
+            <div class="inline"><input id="motion-label" maxlength="20" placeholder="Letter or word, e.g. J or HELLO" aria-label="Name of the motion sign" style="flex:1;background:#000;color:var(--portal-green);border:1px solid var(--portal-green);padding:9px;font-size:12px;letter-spacing:1px;text-transform:uppercase;outline:none"><button id="btn-motion">Record</button></div>
+            <small>For signs that move, like J and Z, or a whole word. It learns the whole movement step by step, hand shape and path, and copes with you signing faster or slower. It records 8 tries: start with your hands still, make the sign, then finish still. A white trail follows your fingertip so you can see what it sees. Start a conversation first so the camera is on. While you are moving, it will not type the still sign it passes through.</small>
+            <div class="inline" style="flex-wrap:wrap"><button id="btn-mvideo">From videos</button><button id="btn-mpics">From pictures in order</button><button id="btn-mfolder">From a folder</button></div>
+            <small>Or teach it without the camera. <b>Videos:</b> pick one or more videos of the sign (several tries in one video is fine). <b>Pictures in order:</b> pick the pictures of each step of the sign, named so they sort in order (1, 2, 3...). <b>Folder:</b> pick a folder with one sub-folder of step pictures per try. If the name above is empty, folders named after the sign are used (for example J / try1 / 01.png).</small>
+            <div id="motion-status"></div>
+            <div id="mlist"></div>
+            <input type="file" id="f-mvideo" accept="video/*" multiple hidden>
+            <input type="file" id="f-mpics" accept="image/*" multiple hidden>
+            <input type="file" id="f-mfolder" webkitdirectory directory multiple hidden>
+        </div>
+
+        <div class="row">
+            <b>Pictures per sign when teaching: <span id="v-shots">60</span></b>
+            <input type="range" id="shots" min="20" max="150" step="10" value="60" aria-label="Pictures per sign when teaching">
+            <small>Used by "Guided teaching" and "Teach one". More pictures learn a sign more reliably but take longer to record.</small>
+        </div>
+
+        <div class="row">
+            <b>Practice and test</b>
+            <div class="inline"><select id="prac-set" aria-label="Which signs"><option value="all">All signs I taught</option><option value="letters">Letters only</option><option value="numbers">Numbers only</option></select><select id="prac-n" aria-label="How many" style="width:auto"><option>5</option><option selected>10</option><option>20</option></select><button id="btn-practice">Start</button></div>
+            <small>It asks you to make a sign and checks it. You get right, wrong or not sure for each, and a score for each sign at the end. Start a conversation first so the camera is on. Then you can add the ones it got wrong to your lessons.</small>
+            <div id="prac-out"></div>
+        </div>
+
+        <div class="row">
+            <b>Signer profile and backup</b>
+            <div class="inline"><select id="profile" aria-label="Signer profile"></select><button id="btn-newprof">New</button><button id="btn-delprof">Delete</button></div>
+            <small>Each person who signs can have their own profile with their own lessons, which helps because everyone signs a little differently.</small>
+            <div class="inline"><button id="btn-export">Save lessons to a file</button><button id="btn-import">Load lessons from a file</button></div>
+            <small>Keeps a backup of this profile's lessons, or moves them to another computer.</small>
+            <input type="file" id="file-lessons" accept=".json,application/json" hidden>
+            <div id="prof-status"></div>
+        </div>
+
+        <div class="row">
+            <b>Camera</b>
+            <select id="camera" aria-label="Camera"><option value="">Default camera</option></select>
+            <label class="inline"><input type="checkbox" id="mirror"> Mirror the picture (like a mirror)</label>
+            <label class="inline"><input type="checkbox" id="lefty"> Left-handed (flip what it sees)</label>
+            <small>Left-handed flips the picture before the signs are read, so lessons recorded by a right-handed signer, and the dataset pictures, also work for you. If you record all your own lessons you do not need it.</small>
+        </div>
+
+        <div class="row">
+            <b>Hand finding</b>
+            <label class="inline"><input type="checkbox" id="enhance"> Brighten the picture first when the room is dark</label>
+            <b style="margin-top:6px">Hand sensitivity: <span id="v-sens">25</span></b>
+            <input type="range" id="sens" min="10" max="60" step="5" value="25" aria-label="Hand sensitivity">
+            <b style="margin-top:6px">Ignore hands smaller than: <span id="v-minsize">10</span>%</b>
+            <input type="range" id="minsize" min="0" max="30" step="1" value="10" aria-label="Ignore small faraway hands">
+            <small>Hands that look this small (as a share of the picture height) are treated as far away and ignored. Raise it if it picks up people or hands behind you. It also ignores shapes it isn't sure are hands, like faces, and anything that appears for only a split second.</small>
+            <small>Lower finds hands more easily, even when they overlap or are blurry, but may see a hand that isn't there. Raise it if it sees hands in empty space. The top bar shows how many hands it sees right now.</small>
+        </div>
+
+        <div class="row">
+            <b>Text size: <span id="v-size">22</span></b>
+            <input type="range" id="size" min="16" max="48" step="2" value="22" aria-label="Text size">
+            <small>Shortcuts: Alt+S start or stop, Alt+R read aloud, Alt+Z undo letter, Alt+F fix last letter.</small>
+        </div>
+
+        <div class="row">
+            <b>Privacy</b>
+            <div class="priv">Nothing the camera sees is saved or sent anywhere. The picture is only used live in this window. What is kept in this browser is only the hand-point numbers from lessons you recorded, and your settings.</div>
+            <div class="inline"><button id="btn-wipe">Delete everything saved</button></div>
+            <small>Removes all lessons, the dataset training and your settings from this browser.</small>
+        </div>
+
+        <div class="inline">
+            <button id="btn-clear">Clear text</button>
+            <button id="btn-close" style="margin-left:auto">Close</button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+    var $ = function (id) { return document.getElementById(id); };
+    var imgbox = $('imgbox'), video = $('video'), photo = $('photo'), badge = $('badge'), busy = $('busy'), textEl = $('text');
+    var overlay = $('overlay'), octx = overlay.getContext('2d');
+    var videoLM = null, imageLM = null, running = false, stream = null, loopTimer = null, teaching = false;
+    // The dataset pictures need TensorFlow.js, which is only loaded when they are used. Some sites do not allow it to run
+    // (it needs permission to compile code); everything else works without it.
+    var tfPromise = null;
+    function ensureTf() {
+        if (window.tf) return Promise.resolve(true);
+        if (tfPromise) return tfPromise;
+        return (tfPromise = new Promise(function (res) {
+            var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js'; sc.integrity = 'sha384-vE8hbVJ4lezako5rlvE7bY0BVzWlFhZncPlckrqNwcUQpVtgbENTgZ8TBbnPjZre'; sc.crossOrigin = 'anonymous';
+            sc.onload = function () { res(!!window.tf); }; sc.onerror = function () { res(false); }; document.head.appendChild(sc);
+        }).then(function (ok) { if (!ok) tfPromise = null; return ok; }));
+    }
+    var DB = { own: {}, data: {} }, cnn = null, cnnLabels = [];           // label -> list of feature lists (own = recorded with the camera)
+    var SETTINGS_KEY = 'auslan_settings';
+
+    // ── settings ────────────────────────────────────────────────────────────
+    var S = { strict: 3, useCnn: false, per: 100, conf: 60, hold: 10, voice: '', rate: 10, size: 22, shots: 60, camera: '', mirror: false, lefty: false, repeat: 0, minsize: 10, sens: 25, enhance: true };
+    try { Object.assign(S, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch (e) {}
+    function saveS() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(S)); } catch (e) {} }
+    function bindRange(id, key, label, fmt) {
+        var el = $(id); el.value = S[key]; $(label).textContent = fmt(S[key]);
+        el.oninput = function () { S[key] = Number(el.value); $(label).textContent = fmt(S[key]); saveS(); };
+    }
+    bindRange('per', 'per', 'v-per', String);
+    bindRange('conf', 'conf', 'v-conf', String);
+    bindRange('strict', 'strict', 'v-strict', String);
+    bindRange('repeat', 'repeat', 'v-repeat', function (v) { return v === 0 ? 'Off' : (v / 10).toFixed(1) + ' s'; });
+    bindRange('hold', 'hold', 'v-hold', function (v) { return (v / 10).toFixed(1); });
+    bindRange('size', 'size', 'v-size', String);
+    bindRange('sens', 'sens', 'v-sens', String);
+    bindRange('minsize', 'minsize', 'v-minsize', String);
+    bindRange('shots', 'shots', 'v-shots', String);
+    $('sens').addEventListener('input', function () { try { var v = S.sens / 100; if (videoLM) videoLM.setOptions({ minHandDetectionConfidence: v, minHandPresenceConfidence: v, minTrackingConfidence: Math.min(0.2, v) }); } catch (e) {} });
+    $('enhance').checked = S.enhance !== false; $('enhance').onchange = function () { S.enhance = $('enhance').checked; saveS(); };
+    function applySize() { textEl.style.fontSize = S.size + 'px'; } $('size').addEventListener('input', applySize); setTimeout(applySize, 0);
+    $('rate').value = S.rate; $('rate').oninput = function () { S.rate = Number($('rate').value); saveS(); };
+    $('btn-settings').onclick = function () { $('settings').style.display = 'flex'; };
+    $('btn-close').onclick = function () { $('settings').style.display = 'none'; };
+    $('settings').onmousedown = function (e) { if (e.target === $('settings')) $('settings').style.display = 'none'; };
+    $('btn-clear').onclick = function () { textEl.textContent = ''; };
+    $('use-cnn').checked = !!S.useCnn; $('use-cnn').onchange = function () { S.useCnn = $('use-cnn').checked; saveS(); };
+    var tl = $('teach-letter'); '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(function (c) { var o = document.createElement('option'); o.value = o.textContent = c; tl.appendChild(o); });
+    [[' ', 'SPACE (a gap between words)'], ['_', 'REST (hands relaxed or moving between signs)']].forEach(function (x) { var o = document.createElement('option'); o.value = x[0]; o.textContent = x[1]; tl.appendChild(o); });
+    function nice(L) { return L === ' ' ? 'SPACE' : L === '_' ? 'REST' : L; }
+
+    // ── voices ──────────────────────────────────────────────────────────────
+    function fillVoices() {
+        if (!window.speechSynthesis) return;
+        var vs = speechSynthesis.getVoices(), sel = $('voice');
+        sel.innerHTML = '<option value="">Default</option>' + vs.map(function (v) { return '<option value="' + v.name.replace(/"/g, '&quot;') + '">' + v.name + ' (' + v.lang + ')</option>'; }).join('');
+        sel.value = S.voice;
+    }
+    if (window.speechSynthesis) { fillVoices(); speechSynthesis.onvoiceschanged = fillVoices; }
+    $('voice').onchange = function () { S.voice = $('voice').value; saveS(); };
+    var reading = false;
+    $('btn-read').onclick = function () {
+        if (!window.speechSynthesis) { portalToast('This browser cannot read aloud.'); return; }
+        if (reading) { speechSynthesis.cancel(); return; }
+        var t = tidy(textEl.textContent); if (!t) return;
+        var u = new SpeechSynthesisUtterance(t), v = speechSynthesis.getVoices().filter(function (x) { return x.name === S.voice; })[0];
+        if (v) u.voice = v; u.rate = S.rate / 10;
+        u.onstart = function () { reading = true; $('btn-read').textContent = 'Stop Reading'; };
+        u.onend = u.onerror = function () { reading = false; $('btn-read').textContent = 'Read Aloud'; };
+        speechSynthesis.cancel(); speechSynthesis.speak(u);
+    };
+
+    // Messages for signs being taught go in the right-hand "coach" panel so the camera picture stays clear. Anything else uses the overlay.
+    function setBusy(msg, progress) {
+        if (teaching) {
+            busy.style.display = 'none'; busy.innerHTML = '';
+            document.body.classList.toggle('coaching', !!msg);
+            $('coach-body').innerHTML = msg || '';
+            var bar = $('coach-bar'); bar.style.display = typeof progress === 'number' ? 'block' : 'none';
+            if (typeof progress === 'number') bar.firstChild.style.width = Math.round(Math.max(0, Math.min(1, progress)) * 100) + '%';
+            return;
+        }
+        document.body.classList.remove('coaching');
+        busy.style.display = msg ? 'flex' : 'none'; busy.innerHTML = msg ? '<div>' + msg + '</div>' : '';
+    }
+    function imglabel(html) { $('imglabel').innerHTML = html; }
+    function counts() {
+        var own = 0, dat = 0, labs = {};
+        for (var k in DB.own) { own += DB.own[k].length; if (DB.own[k].length) labs[k] = 1; }
+        for (var j in DB.data) { dat += DB.data[j].length; if (DB.data[j].length) labs[j] = 1; }
+        cnnLabels.forEach(function (l) { labs[l] = 1; });
+        return { own: own, dat: dat, labels: Object.keys(labs).length, total: own + dat };
+    }
+    function trainStatus() {
+        var c = counts(); c.total += cnn ? 1 : 0; c.labels = Math.max(c.labels, cnnLabels.length);
+        $('train-status').textContent = c.total
+            ? 'Knows ' + c.labels + ' signs' + (cnn ? ' from the dataset pictures' + (S.useCnn ? '' : ' (not in use)') : '') + (c.own ? (cnn ? ' plus ' : ': ') + c.own + ' camera lessons' : '') + '.'
+            : 'Nothing learned yet. Choose the dataset folder, or teach it with your camera.';
+        if (running) imglabel('');
+        else if (!c.total) imglabel('NO SIGNS LEARNED YET<br><span style="font-weight:normal;font-size:13px">Open Settings: choose the dataset folder or teach it with your camera</span>');
+        else imglabel('IMAGE INPUT SECTION');
+    }
+
+    // ── saved training (IndexedDB) ──────────────────────────────────────────
+    function idb() { return new Promise(function (res, rej) { var r = indexedDB.open('auslan', 2); r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains('kv')) r.result.createObjectStore('kv'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
+    function idbGet(k) { return idb().then(function (db) { return new Promise(function (res) { var q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = function () { res(q.result); }; q.onerror = function () { res(null); }; }); }); }
+    function idbSet(k, v) { return idb().then(function (db) { return new Promise(function (res, rej) { var t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = function () { rej(t.error); }; }); }); }
+    var PROFILES = ['default'], PROFILE = 'default';
+    try { PROFILES = JSON.parse(localStorage.getItem('auslan_profiles') || '["default"]'); PROFILE = localStorage.getItem('auslan_profile') || 'default'; if (PROFILES.indexOf(PROFILE) < 0) PROFILE = 'default'; if (PROFILES.indexOf('default') < 0) PROFILES.unshift('default'); } catch (e) {}
+    function hkey() { return PROFILE === 'default' ? 'hands' : 'hands:' + PROFILE; }
+    async function save() { try { await idbSet(hkey(), DB); } catch (e) {} }
+    async function load() { DB = { own: {}, data: {} }; try { var d = await idbGet(hkey()); if (d && d.own && d.data) { for (var L in d.own) d.own[L] = d.own[L].map(upgrade); DB = d; } } catch (e) {} }
+    window.__auslanDB = function () { return DB; };
+
+    // ── hand finders ────────────────────────────────────────────────────────
+    async function init() {
+        setBusy('Getting ready...<br>Loading hand finder');
+        try {
+            var V = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+            var MP = await import(V + '/vision_bundle.mjs'), fs = await MP.FilesetResolver.forVisionTasks(V + '/wasm');
+            var base = { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task' };
+            var vopts = { runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: S.sens / 100, minHandPresenceConfidence: S.sens / 100, minTrackingConfidence: Math.min(0.2, S.sens / 100) };
+            // The graphics card is much faster at this; fall back to the processor if it isn't available.
+            try { videoLM = await MP.HandLandmarker.createFromOptions(fs, Object.assign({ baseOptions: Object.assign({ delegate: 'GPU' }, base) }, vopts)); }
+            catch (e) { delegateName = 'CPU'; videoLM = await MP.HandLandmarker.createFromOptions(fs, Object.assign({ baseOptions: base }, vopts)); }
+            imageLM = await MP.HandLandmarker.createFromOptions(fs, { baseOptions: base, runningMode: 'IMAGE', numHands: 2, minHandDetectionConfidence: 0.2, minHandPresenceConfidence: 0.2 });
+        } catch (e) {
+            setBusy('Could not load the hand finder.<br>Connect to the internet and reload this page.');
+            return;
+        }
+        await load(); motionList();
+        try { var lab = await idbGet('cnnLabels'); if (lab && await ensureTf()) { cnn = await tf.loadLayersModel('indexeddb://auslan-cnn'); cnnLabels = lab; var sh = cnn.inputs[0].shape; if (sh[1] !== IH || sh[2] !== IW) { cnn = null; cnnLabels = []; } } } catch (e) { cnn = null; cnnLabels = []; }
+        setBusy(''); trainStatus();
+    }
+
+    // ── turning hands into numbers ──────────────────────────────────────────
+    // Each hand is measured from its wrist and scaled by its size, so it does not matter how near or far it is.
+    // With two hands the gap between them is included too.
+    // Finger measurements worked out from the hand shape: how far each fingertip is from the wrist and from the
+    // other fingertips. They separate signs like 4, 5 and 6 better than raw positions. Older lessons are upgraded
+    // when loaded, so nothing has to be recorded again.
+    var BASE = 123, EXW = 3;
+    function extras(f) {
+        var out = [];
+        for (var h = 0; h < 2; h++) {
+            var o = h * 60, tips = [];
+            for (var t = 0; t < 5; t++) { var k = 3 + 4 * t; tips.push([f[o + 3 * k], f[o + 3 * k + 1], f[o + 3 * k + 2]]); }
+            for (var i = 0; i < 5; i++) out.push(EXW * Math.hypot(tips[i][0], tips[i][1], tips[i][2]));
+            for (var a = 0; a < 5; a++) for (var b = a + 1; b < 5; b++) out.push(EXW * Math.hypot(tips[a][0] - tips[b][0], tips[a][1] - tips[b][1], tips[a][2] - tips[b][2]));
+        }
+        return out;
+    }
+    function upgrade(f) { return f.length === BASE ? f.concat(extras(f)) : f; }
+    function features(hands, aspect) { return upgrade(baseFeatures(hands, aspect)); }
+    function baseFeatures(hands, aspect) {
+        var hs = hands.map(function (h) { return h.map(function (p) { return { x: p.x * aspect, y: p.y, z: p.z || 0 }; }); });
+        hs.sort(function (a, b) { return a[0].x - b[0].x; });
+        function shape(h) {
+            var w = h[0], size = 0, i, d;
+            for (i = 1; i < 21; i++) { d = Math.hypot(h[i].x - w.x, h[i].y - w.y); if (d > size) size = d; }
+            size = size || 1e-6;
+            var out = [];
+            for (i = 1; i < 21; i++) out.push((h[i].x - w.x) / size, (h[i].y - w.y) / size, (h[i].z - w.z) / size);
+            return { v: out, size: size };
+        }
+        var f = [], a = shape(hs[0]), zeros = new Array(60).fill(0);
+        f = f.concat(a.v);
+        if (hs[1]) {
+            var b = shape(hs[1]), ref = (a.size + b.size) / 2;
+            f = f.concat(b.v, [(hs[1][0].x - hs[0][0].x) / ref, (hs[1][0].y - hs[0][0].y) / ref, 3]);
+        } else f = f.concat(zeros, [0, 0, 0]);
+        return f;
+    }
+
+    // How spread out one taught sign normally is (used to tell a real sign from a hand that is just moving past)
+    var refCache = { key: -1, by: {}, all: 0 };
+    function refDist() {
+        var key = 0, L; for (L in DB.own) key += DB.own[L].length;
+        if (refCache.key === key) return refCache;
+        var by = {}, all = [];
+        for (L in DB.own) {
+            var list = DB.own[L], ds = []; if (list.length < 12) continue;
+            for (var i = 0; i < list.length; i += 3) {
+                var bd = 1e18;
+                for (var j = 0; j < list.length; j++) {
+                    if (Math.abs(i - j) <= 5) continue;
+                    var d = 0, a = list[i], b = list[j];
+                    for (var k = 0; k < a.length; k++) { var t = a[k] - b[k]; d += t * t; }
+                    if (d < bd) bd = d;
+                }
+                if (bd < 1e18) ds.push(Math.sqrt(bd));
+            }
+            ds.sort(function (x, y) { return x - y; });
+            if (ds.length) { by[L] = ds[Math.floor(ds.length / 2)]; all = all.concat(ds); }
+        }
+        all.sort(function (x, y) { return x - y; });
+        refCache = { key: key, by: by, all: all.length ? all[Math.floor(all.length / 2)] : 0 };
+        return refCache;
+    }
+
+    // ── recognising (nearest examples vote) ─────────────────────────────────
+    function handCount(f) { return f[BASE - 1] === 3 ? 2 : 1; }
+    function predict(f) {
+        var K = 7, cnt = handCount(f), best;
+        function run(only) {
+            var out = [];
+            function consider(map, w) {
+                for (var L in map) { var list = map[L];
+                    for (var i = 0; i < list.length; i++) {
+                        var sm = list[i]; if (only && handCount(sm) !== cnt) continue;
+                        var d = 0, j;
+                        for (j = 0; j < f.length; j++) { var t = sm[j] - f[j]; d += t * t; }
+                        if (out.length < K || d < out[out.length - 1].d) { out.push({ d: d, L: L, w: w }); out.sort(function (x, y) { return x.d - y.d; }); if (out.length > K) out.pop(); }
+                    } }
+            }
+            consider(DB.own, 2); consider(DB.data, 1);
+            return out;
+        }
+        best = run(true);                      // compare one hand with one hand, two with two...
+        if (!best.length) best = run(false);   // ...unless nothing like that was taught
+        if (!best.length) return null;
+        var ref = refDist(), spread = ref.by[best[0].L] || ref.all;
+        if (ref.all && Math.sqrt(best[0].d) > Math.max(spread, ref.all * 0.5) * S.strict) return { label: '?', conf: 0, far: true };
+        var votes = {}, tot = 0;
+        best.forEach(function (x) { votes[x.L] = (votes[x.L] || 0) + x.w; tot += x.w; });
+        var label = null; for (var L in votes) if (label === null || votes[L] > votes[label]) label = L;
+        return { label: label, conf: votes[label] / tot };
+    }
+
+    // ── learning from the dataset folder ────────────────────────────────────
+    $('btn-folder').onclick = function () { $('file-folder').click(); };
+    $('btn-forget').onclick = async function () { DB = { own: {}, data: {} }; cnn = null; cnnLabels = []; await save(); try { if (window.tf) await tf.io.removeModel('indexeddb://auslan-cnn'); await idbSet('cnnLabels', null); } catch (e) {} trainStatus(); };
+
+    // The dataset pictures are black-and-white outlines of webcam frames. Camera frames and photos are turned into the
+    // same style first (local-contrast threshold). Pictures that are already outlines are left alone.
+    function lineArt(src) {
+        var sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
+        var W = 500, H = Math.max(1, Math.round(500 * sh / sw));
+        var c = document.createElement('canvas'); c.width = W; c.height = H;
+        var g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(src, 0, 0, W, H);
+        var im = g.getImageData(0, 0, W, H), d = im.data, n = W * H, gray = new Float32Array(n), ext = 0, i, x, y;
+        for (i = 0; i < n; i++) { var v = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; gray[i] = v; if (v < 50 || v > 205) ext++; }
+        if (ext / n > 0.92) return c;
+        var I = new Float64Array((W + 1) * (H + 1));
+        for (y = 0; y < H; y++) { var row = 0; for (x = 0; x < W; x++) { row += gray[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + row; } }
+        var r = 6;
+        for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+            var x0 = Math.max(0, x - r), x1 = Math.min(W, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(H, y + r + 1);
+            var sum = I[y1 * (W + 1) + x1] - I[y0 * (W + 1) + x1] - I[y1 * (W + 1) + x0] + I[y0 * (W + 1) + x0];
+            var out = gray[y * W + x] < sum / ((x1 - x0) * (y1 - y0)) - 7 ? 0 : 255, p = (y * W + x) * 4;
+            d[p] = d[p + 1] = d[p + 2] = out; d[p + 3] = 255;
+        }
+        g.putImageData(im, 0, 0);
+        return c;
+    }
+    var IW = 50, IH = 30, tmp = document.createElement('canvas'); tmp.width = IW; tmp.height = IH;
+    // one picture -> 50x30 numbers, lines = 1, background = 0
+    function pixels(src) {
+        var l = lineArt(src), g = tmp.getContext('2d', { willReadFrequently: true });
+        g.fillStyle = '#fff'; g.fillRect(0, 0, IW, IH);
+        var sc = Math.min(IW / l.width, IH / l.height); g.drawImage(l, (IW - l.width * sc) / 2, (IH - l.height * sc) / 2, l.width * sc, l.height * sc);
+        var d = g.getImageData(0, 0, IW, IH).data, out = new Float32Array(IW * IH);
+        for (var i = 0; i < out.length; i++) out[i] = 1 - d[i * 4] / 255;
+        return out;
+    }
+    // Some graphics cards fail to build the shaders TensorFlow uses. Step down to safer modes when that happens:
+    // 0 = normal, 1 = simpler shaders, 2 = no graphics card (slower, always works)
+    var level = 0;
+    async function stepDown() {
+        level++;
+        if (level === 1) { tf.env().set('WEBGL_PACK', false); tf.env().set('WEBGL_CONV_IM2COL', false); tf.env().set('WEBGL_FORCE_F16_TEXTURES', false); await tf.setBackend('cpu'); await tf.setBackend('webgl'); }
+        else { level = 2; await tf.setBackend('cpu'); }
+        await tf.ready();
+        return level < 3;
+    }
+    function isGpuError(err) { return /shader|webgl|gpu|texture|context/i.test((err && err.message) || String(err)); }
+    function buildNet(n) {
+        var m = tf.sequential();
+        m.add(tf.layers.conv2d({ inputShape: [IH, IW, 1], filters: 8, kernelSize: 3, padding: 'same', activation: 'relu' }));
+        m.add(tf.layers.maxPooling2d({ poolSize: 2 }));
+        m.add(tf.layers.conv2d({ filters: 16, kernelSize: 3, padding: 'same', activation: 'relu' }));
+        m.add(tf.layers.maxPooling2d({ poolSize: 2 }));
+        m.add(tf.layers.conv2d({ filters: 32, kernelSize: 3, padding: 'same', activation: 'relu' }));
+        m.add(tf.layers.maxPooling2d({ poolSize: 2 }));
+        m.add(tf.layers.flatten());
+        m.add(tf.layers.dropout({ rate: 0.3 }));
+        m.add(tf.layers.dense({ units: 64, activation: 'relu' }));
+        m.add(tf.layers.dense({ units: n, activation: 'softmax' }));
+        m.compile({ optimizer: tf.train.adam(0.001), loss: 'categoricalCrossentropy', metrics: ['accuracy'] });
+        return m;
+    }
+
+    $('file-folder').onchange = async function (e) {
+        if (!(await ensureTf())) { e.target.value = ''; $('train-status').textContent = 'The dataset pictures cannot be used here. Your own camera lessons work fully, and they are the most accurate way anyway.'; return; }
+        var files = Array.from(e.target.files || []); e.target.value = '';
+        if (!files.length) return;
+        var groups = {};
+        files.forEach(function (f) {
+            if (!/^image\//.test(f.type) && !/\.(png|jpe?g|webp|bmp|gif)$/i.test(f.name)) return;
+            var parts = (f.webkitRelativePath || '').split('/'); parts.pop();
+            var folder = (parts.pop() || '').trim().toUpperCase();
+            if (!/^[0-9A-Z]$/.test(folder)) return;
+            (groups[folder] = groups[folder] || []).push(f);
+        });
+        var labels = Object.keys(groups).sort();
+        if (labels.length < 2) { portalToast('No sign folders found. Choose the folder that contains the folders named 0-9 and A-Z.'); return; }
+        $('settings').style.display = 'none';
+        var picks = [];
+        labels.forEach(function (L) {
+            var list = groups[L].sort(function (a, b) { return a.name < b.name ? -1 : 1; }), n = Math.min(S.per, list.length);
+            for (var i = 0; i < n; i++) picks.push([labels.indexOf(L), list[Math.floor(i * list.length / n)]]);
+        });
+        var xs = new Float32Array(picks.length * IW * IH), ys = new Int32Array(picks.length), ok = 0, i, c = document.createElement('canvas'), g = c.getContext('2d');
+        for (i = 0; i < picks.length; i++) {
+            if (i % 20 === 0) { setBusy('Reading the pictures...<br>' + i + ' of ' + picks.length); await new Promise(requestAnimationFrame); }
+            try {
+                var bmp = await createImageBitmap(picks[i][1]); c.width = bmp.width; c.height = bmp.height; g.drawImage(bmp, 0, 0); bmp.close && bmp.close();
+                xs.set(pixels(c), ok * IW * IH); ys[ok] = picks[i][0]; ok++;
+            } catch (err) {}
+        }
+        if (ok < 10) { setBusy(''); portalToast('Could not read the pictures.'); return; }
+        var attempt = 0, done = false;
+        while (!done && attempt < 3) {
+            attempt++;
+            var X = null, Y = null;
+            try {
+                X = tf.tensor4d(xs.subarray(0, ok * IW * IH), [ok, IH, IW, 1]); Y = tf.oneHot(tf.tensor1d(ys.subarray(0, ok), 'int32'), labels.length);
+                var net = buildNet(labels.length), EP = level >= 2 ? 10 : 12, mode = level === 0 ? '' : (level === 1 ? '<br><span style="font-weight:normal;font-size:12px">using safe mode</span>' : '<br><span style="font-weight:normal;font-size:12px">using slow mode, this will take a while</span>');
+                setBusy('Learning the signs...' + mode);
+                await net.fit(X, Y, { epochs: EP, batchSize: 32, shuffle: true, validationSplit: 0.1, callbacks: {
+                    onBatchEnd: async function (b) { if (b % 8 === 0) await tf.nextFrame(); },
+                    onEpochEnd: async function (ep, logs) { setBusy('Learning the signs...<br>round ' + (ep + 1) + ' of ' + EP + '<br><span style="font-weight:normal;font-size:12px">right ' + Math.round((logs.val_acc || logs.acc || 0) * 100) + '% of the time on pictures it was not shown</span>' + mode); await tf.nextFrame(); } } });
+                cnn = net; cnnLabels = labels;
+                setBusy('Saving...'); await net.save('indexeddb://auslan-cnn'); await idbSet('cnnLabels', labels);
+                done = true;
+            } catch (err) {
+                if (isGpuError(err) && level < 2) { setBusy('Trying a safer way to learn...'); try { await stepDown(); } catch (e2) { level = 2; await tf.setBackend('cpu'); } }
+                else { setBusy(''); portalToast('Learning stopped: ' + (err && err.message ? err.message : err)); attempt = 99; }
+            }
+            X && X.dispose(); Y && Y.dispose();
+        }
+        setBusy(''); trainStatus();
+    };
+
+    // reads one picture or camera frame with the dataset-trained model
+    function cnnPredict(src) {
+        if (!cnn) return null;
+        var px = pixels(src);
+        try {
+            return tf.tidy(function () {
+                var p = cnn.predict(tf.tensor4d(px, [1, IH, IW, 1])).dataSync(), b = 0, k;
+                for (k = 1; k < p.length; k++) if (p[k] > p[b]) b = k;
+                return { label: cnnLabels[b], conf: p[b] };
+            });
+        } catch (err) { if (isGpuError(err) && level < 2) stepDown().catch(function () {}); return null; }
+    }
+    // best answer from the camera-taught hands and the dataset-trained model
+    function classify(src, hands, aspect) {
+        var a = hands && hands.length && (Object.keys(DB.own).length || Object.keys(DB.data).length) ? predict(features(hands, aspect)) : null, b = S.useCnn ? cnnPredict(src) : null;
+        if (a && b) return a.conf >= b.conf ? a : b;
+        return a || b;
+    }
+
+    // ── single photo ────────────────────────────────────────────────────────
+    function addText(s) { textEl.textContent += s; textEl.scrollTop = textEl.scrollHeight; }
+    function showBadge(msg, unsure) { badge.style.display = msg ? 'block' : 'none'; badge.classList.toggle('unsure', !!unsure); if (msg) badge.textContent = msg; }
+    function setConf(c) { var i = document.querySelector('#conf-bar i'); if (i) i.style.width = Math.round(c * 100) + '%'; }
+    imgbox.onclick = function () { if (!running) $('file-photo').click(); };
+    imgbox.ondragover = function (e) { e.preventDefault(); imgbox.classList.add('drag'); };
+    imgbox.ondragleave = function () { imgbox.classList.remove('drag'); };
+    imgbox.ondrop = function (e) { e.preventDefault(); imgbox.classList.remove('drag'); if (!running && e.dataTransfer.files[0]) usePhoto(e.dataTransfer.files[0]); };
+    $('file-photo').onchange = function (e) { var f = e.target.files[0]; e.target.value = ''; if (f) usePhoto(f); };
+    function usePhoto(file) {
+        if (!counts().total && !cnn) { portalToast('Nothing has been learned yet. Open Settings first.'); return; }
+        photo.onload = function () {
+            photo.style.display = 'block'; imglabel('');
+            var res = imageLM ? imageLM.detect(photo) : { landmarks: [] };
+            if (S.lefty) res = { landmarks: res.landmarks.map(function (h) { return h.map(function (q) { return { x: 1 - q.x, y: q.y, z: q.z }; }); }) };
+            var r = classify(photo, res.landmarks, photo.naturalWidth / photo.naturalHeight);
+            if (!r) { showBadge('No hands found'); return; }
+            if (r && r.conf * 100 >= S.conf) { addText(r.label); showBadge(r.label + '  ' + Math.round(r.conf * 100) + '%'); } else showBadge('Not sure');
+        };
+        photo.src = URL.createObjectURL(file);
+    }
+
+    // ── camera ──────────────────────────────────────────────────────────────
+    function layoutVideo() {
+        var vw = video.videoWidth, vh = video.videoHeight; if (!vw) return;
+        var r = imgbox.getBoundingClientRect(), s = Math.min(r.width / vw, r.height / vh);
+        video.style.width = overlay.style.width = Math.round(vw * s) + 'px'; video.style.height = overlay.style.height = Math.round(vh * s) + 'px';
+        overlay.width = vw; overlay.height = vh;
+    }
+    window.addEventListener('resize', layoutVideo);
+    var LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+    function drawHands(hands, label) {
+        octx.clearRect(0, 0, overlay.width, overlay.height);
+        var W = overlay.width, H = overlay.height, lw = Math.max(2, W / 300), tn = Date.now(), fl = S.lefty ? function (x) { return 1 - x; } : function (x) { return x; };
+        while (trail.length && tn - trail[0].t > 1400) trail.shift();
+        if (trail.length > 1) {
+            for (var ti = 1; ti < trail.length; ti++) {
+                octx.strokeStyle = 'rgba(255,255,255,' + (0.9 * (1 - (tn - trail[ti].t) / 1400)).toFixed(2) + ')'; octx.lineWidth = lw * 1.6; octx.lineCap = 'round';
+                octx.beginPath(); octx.moveTo(fl(trail[ti - 1].x) * W, trail[ti - 1].y * H); octx.lineTo(fl(trail[ti].x) * W, trail[ti].y * H); octx.stroke();
+            }
+        }
+        if (!hands.length) return;
+        octx.lineCap = 'round';
+        [[lw * 3.2, 'rgba(255,255,255,.22)'], [lw, '#fff']].forEach(function (pass) {
+            octx.lineWidth = pass[0]; octx.strokeStyle = pass[1]; octx.beginPath();
+            hands.forEach(function (h) { LINKS.forEach(function (l) { octx.moveTo(fl(h[l[0]].x) * W, h[l[0]].y * H); octx.lineTo(fl(h[l[1]].x) * W, h[l[1]].y * H); }); });
+            octx.stroke();
+        });
+        octx.fillStyle = '#fff'; octx.beginPath();
+        hands.forEach(function (h) { h.forEach(function (p) { octx.moveTo(fl(p.x) * W + lw * 1.4, p.y * H); octx.arc(fl(p.x) * W, p.y * H, lw * 1.4, 0, 6.3); }); });
+        octx.fill();
+    }
+    var lastVideoTime = -1, lastHands = [], held2 = null, held2At = 0, seenAt = 0, lastShown = [], lastKept = [], ignoredAt = 0, ignoredN = 0, enhB = 1, fpsN = 0, fpsT = performance.now(), fpsV = 0, delegateName = 'GPU';
+    var pc = document.createElement('canvas'), px = pc.getContext('2d'), canFilter = px && 'filter' in px;
+    // Make the picture easier for the hand finder: lift dark rooms and add contrast.
+    function frameForFinder() {
+        if (!S.enhance || !canFilter || !video.videoWidth || enhB < 1.25) return video;   // only needed in dim light
+        if (pc.width !== 480) { pc.width = 480; pc.height = Math.round(480 * video.videoHeight / video.videoWidth); }
+        px.filter = 'brightness(' + enhB.toFixed(2) + ')';
+        px.drawImage(video, 0, 0, pc.width, pc.height);
+        return pc;
+    }
+    // Hand points shake a little from picture to picture. Blend each with the last one for the same hand.
+    function smooth(newH, oldH) {
+        if (!oldH || !oldH.length) return newH;
+        return newH.map(function (h) {
+            var best = null, bd = 1e9;
+            oldH.forEach(function (o) { var d = Math.hypot(h[0].x - o[0].x, h[0].y - o[0].y); if (d < bd) { bd = d; best = o; } });
+            if (!best || bd > 0.12) return h;
+            return h.map(function (p, i) { var q = best[i]; return { x: q.x * 0.35 + p.x * 0.65, y: q.y * 0.35 + p.y * 0.65, z: (q.z || 0) * 0.35 + (p.z || 0) * 0.65 }; });
+        });
+    }
+    function handsNow() {
+        if (video.currentTime !== lastVideoTime) {
+            lastVideoTime = video.currentTime;
+            try {
+                var r = videoLM.detectForVideo(frameForFinder(), performance.now());
+                if (r) {
+                    var got = (r.landmarks || []).slice(), t = Date.now(), hd = r.handedness || r.handednesses || [], asp = video.videoWidth / video.videoHeight;
+                    if (S.lefty) got = got.map(function (h) { return h.map(function (q) { return { x: 1 - q.x, y: q.y, z: q.z }; }); });
+                    // throw out things that are not really your hands: small faraway ones, ones the finder is unsure are hands (faces),
+                    // and ones that only appear for a single picture
+                    var kept = [], dropped = 0;
+                    got.forEach(function (h, i) {
+                        var sc = hd[i] && hd[i][0] && hd[i][0].score !== undefined ? hd[i][0].score : 1, sz = 0;
+                        for (var q = 1; q < 21; q++) sz = Math.max(sz, Math.hypot((h[q].x - h[0].x) * asp, h[q].y - h[0].y));
+                        if (sc < 0.6 || sz < S.minsize / 100) dropped++; else kept.push(h);
+                    });
+                    got = kept.filter(function (h) {
+                        var known = function (L) { return L.some(function (o) { return Math.hypot((h[0].x - o[0].x) * asp, h[0].y - o[0].y) < 0.15; }); };
+                        return known(lastKept) || known(lastShown);
+                    });
+                    dropped += kept.length - got.length; lastKept = kept;
+                    if (dropped) { ignoredAt = t; ignoredN = dropped; }
+                    // When two hands overlap the finder often loses one for a moment. Keep the lost hand where it
+                    // was for half a second so a two-hand sign isn't recorded or read as a one-hand sign.
+                    if (got.length >= 2) { held2 = got.slice(0, 2); held2At = t; }
+                    else if (got.length === 1 && held2 && t - held2At < 500) {
+                        var w = got[0][0], a = held2[0][0], b = held2[1][0];
+                        var da = Math.hypot(w.x - a.x, w.y - a.y), db = Math.hypot(w.x - b.x, w.y - b.y);
+                        got.push(da < db ? held2[1] : held2[0]);
+                    }
+                    got = smooth(got, lastShown);
+                    // A single missed picture should not make the hands vanish.
+                    if (!got.length && lastShown.length && t - seenAt < 250) got = lastShown;
+                    else if (got.length) seenAt = t;
+                    lastShown = got; lastHands = got;
+                    var hc = $('hc'); if (hc && running) { fpsN++; var tn = performance.now(); if (tn - fpsT > 1000) { fpsV = Math.round(fpsN * 1000 / (tn - fpsT)); fpsN = 0; fpsT = tn; } hc.textContent = got.length + (got.length === 1 ? ' HAND' : ' HANDS') + '  /  ' + fpsV + ' FPS  /  ' + delegateName + (Date.now() - ignoredAt < 1000 ? '  /  ' + ignoredN + ' IGNORED' : ''); }
+                }
+            } catch (e) {}
+        }
+        return lastHands;
+    }
+
+    // ── corrections ────────────────────────────────────────────────────────
+    var fx = $('fix-letter'); '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(function (c) { var o = document.createElement('option'); o.value = o.textContent = c; fx.appendChild(o); });
+    function fixMsg(t) { $('fixmsg').textContent = t; clearTimeout(fixMsg.t); fixMsg.t = setTimeout(function () { $('fixmsg').textContent = ''; }, 4000); }
+    function undoLetter() { var t = textEl.textContent; if (t) textEl.textContent = t.slice(0, -1); lastLetter = null; }
+    $('btn-undo').onclick = undoLetter;
+    $('btn-fix').onclick = function () { var b = $('fixbox'); b.style.display = b.style.display === 'none' ? 'inline' : 'none'; };
+    $('btn-fixok').onclick = async function () {
+        var L = fx.value, t = textEl.textContent;
+        if (!t) { fixMsg('Nothing to fix yet.'); return; }
+        textEl.textContent = t.slice(0, -1) + L;
+        if (lastSign.length) { (DB.own[L] = DB.own[L] || []).push.apply(DB.own[L], lastSign); await save(); trainStatus(); fixMsg('Fixed. It learned this sign as ' + L + '.'); }
+        else fixMsg('Fixed the text. (Sign it again to teach it.)');
+        $('fixbox').style.display = 'none'; lastLetter = null;
+    };
+    $('btn-wipe').onclick = async function () {
+        if (!await portalConfirm('Delete all lessons, dataset training and settings saved in this browser?')) return;
+        DB = { own: {}, data: {} }; cnn = null; cnnLabels = [];
+        try { await save(); if (window.tf) await tf.io.removeModel('indexeddb://auslan-cnn'); await idbSet('cnnLabels', null); } catch (e) {}
+        try { localStorage.removeItem(SETTINGS_KEY); } catch (e) {}
+        setSetupDone(false); textEl.textContent = ''; trainStatus(); $('teach-status').textContent = 'Everything saved was deleted.';
+    };
+    document.addEventListener('keydown', function (e) {
+        if (!e.altKey) return;
+        var k = e.key.toLowerCase();
+        if (k === 's') { e.preventDefault(); $('btn-start').click(); }
+        else if (k === 'r') { e.preventDefault(); $('btn-read').click(); }
+        else if (k === 'z') { e.preventDefault(); undoLetter(); }
+        else if (k === 'f') { e.preventDefault(); $('btn-fix').click(); }
+    });
+    // ── lighting check ─────────────────────────────────────────────────────
+    var lc = document.createElement('canvas'); lc.width = 32; lc.height = 24; var lx = lc.getContext('2d', { willReadFrequently: true });
+    setInterval(function () {
+        var tip = $('tip'); if (!running || !video.videoWidth) { tip.style.display = 'none'; var hc0 = $('hc'); if (hc0) hc0.textContent = ''; return; }
+        try {
+            lx.drawImage(video, 0, 0, 32, 24); var d = lx.getImageData(0, 0, 32, 24).data, sum = 0;
+            for (var i = 0; i < d.length; i += 4) sum += (d[i] + d[i + 1] + d[i + 2]) / 3;
+            var m = sum / (d.length / 4);
+            enhB = Math.max(0.9, Math.min(2.2, 115 / Math.max(m, 20)));
+            tip.textContent = m < 45 ? 'TOO DARK: TURN ON A LIGHT' : m > 225 ? 'TOO BRIGHT: AVOID A WINDOW BEHIND YOU' : '';
+            tip.style.display = tip.textContent ? 'block' : 'none';
+        } catch (e) {}
+    }, 1500);
+
+
+    // ── motion signs ───────────────────────────────────────────────────────
+    // A moving sign is remembered as about 20 snapshots from start to finish. Each snapshot holds the hand shape and
+    // where the hand is compared with where it started (measured in hand sizes, so distance from the camera does not
+    // matter). Signs are matched with "dynamic time warping", which lines the snapshots up even when you sign
+    // faster or slower than when you taught it.
+    var MT = 20, MOVE = 0.2, MDIM = 92, trail = [];
+    function mframe(hands, aspect) {
+        var hs = hands.map(function (h) { return h.map(function (p) { return { x: p.x * aspect, y: p.y }; }); });
+        hs.sort(function (a, b) { return a[0].x - b[0].x; });
+        var tr = [], sh = [], size = 0;
+        for (var k = 0; k < 2; k++) {
+            var h = hs[k];
+            if (!h) { tr.push(0, 0, 0, 0, 0, 0); for (var z = 0; z < 40; z++) sh.push(0); continue; }
+            var sz = 0, i; for (i = 1; i < 21; i++) sz = Math.max(sz, Math.hypot(h[i].x - h[0].x, h[i].y - h[0].y)); sz = sz || 1e-6;
+            if (k === 0 || !size) size = sz;
+            tr.push(h[0].x, h[0].y, h[8].x, h[8].y, h[20].x, h[20].y);
+            for (i = 1; i < 21; i++) sh.push((h[i].x - h[0].x) / sz, (h[i].y - h[0].y) / sz);
+        }
+        return { p: tr, sh: sh, s: size || 1e-6 };
+    }
+    function mvec(seg) {
+        var f0 = seg[0], ox = f0.p[0], oy = f0.p[1], sz = f0.s, out = [];
+        for (var r = 0; r < MT; r++) {
+            var pos = r * (seg.length - 1) / (MT - 1), a = Math.floor(pos), b = Math.min(seg.length - 1, a + 1), w = pos - a, j;
+            for (j = 0; j < 12; j++) { var v = seg[a].p[j] * (1 - w) + seg[b].p[j] * w; out.push((v - (j % 2 === 0 ? ox : oy)) / sz); }
+            for (j = 0; j < 80; j++) out.push((seg[a].sh[j] * (1 - w) + seg[b].sh[j] * w) * 0.6);
+        }
+        return out;
+    }
+    function dtw(A, B) {
+        var n = MT, band = 6, INF = 1e9, prev = [], cur = [], i, j;
+        for (j = 0; j <= n; j++) prev[j] = INF; prev[0] = 0;
+        for (i = 1; i <= n; i++) {
+            cur = [INF];
+            for (j = 1; j <= n; j++) {
+                if (Math.abs(i - j) > band) { cur[j] = INF; continue; }
+                var dt = 0, ds = 0, o1 = (i - 1) * MDIM, o2 = (j - 1) * MDIM, k, x;
+                for (k = 0; k < 12; k++) { x = A[o1 + k] - B[o2 + k]; dt += x * x; }
+                for (k = 12; k < MDIM; k++) { x = A[o1 + k] - B[o2 + k]; ds += x * x; }
+                var d = Math.sqrt(dt / 12) + Math.sqrt(ds / 80);   // path and hand shape each count in their own right
+                cur[j] = d + Math.min(prev[j], cur[j - 1], prev[j - 1]);
+            }
+            prev = cur;
+        }
+        return prev[n] / (2 * n);
+    }
+    function pathLen(seg) { var t = 0; for (var i = 1; i < seg.length; i++) t += Math.max(Math.hypot(seg[i].p[2] - seg[i - 1].p[2], seg[i].p[3] - seg[i - 1].p[3]), Math.hypot(seg[i].p[0] - seg[i - 1].p[0], seg[i].p[1] - seg[i - 1].p[1])); return t / seg[0].s; }
+    // the part of a recording where the hand is actually moving (used when teaching and when signing, so they agree)
+    function trimMoving(frames) {
+        var a = -1, b = -1;
+        for (var i = 3; i < frames.length; i++) {
+            var mv = Math.max(Math.hypot(frames[i].p[2] - frames[i - 3].p[2], frames[i].p[3] - frames[i - 3].p[3]), Math.hypot(frames[i].p[0] - frames[i - 3].p[0], frames[i].p[1] - frames[i - 3].p[1])) / frames[i].s;
+            if (mv > MOVE * 0.6) { if (a < 0) a = Math.max(0, i - 3); b = i; }
+        }
+        return a >= 0 && b - a >= 6 ? frames.slice(a, Math.min(frames.length, b + 1)) : null;
+    }
+    function motionSet() {
+        var m = (DB.motion = DB.motion || {});
+        Object.keys(m).forEach(function (L) { m[L] = m[L].filter(function (v) { return v.length === MT * MDIM; }); if (!m[L].length) delete m[L]; });   // lessons from the older format are dropped
+        return m;
+    }
+    function motionLabels() { var m = motionSet(); return Object.keys(m).filter(function (k) { return m[k].length >= 3; }); }
+    var selfCache = {};
+    function motionSelf(L, list) {
+        var key = L + ':' + list.length; if (selfCache[key] !== undefined) return selfCache[key];
+        var t = 0, c = 0; for (var i = 0; i < list.length; i++) for (var j = i + 1; j < list.length; j++) { t += dtw(list[i], list[j]); c++; }
+        return (selfCache[key] = c ? t / c : 0.3);
+    }
+    function matchMotion(seg) {
+        var m = motionSet(), v = mvec(seg), best = null, second = 1e9;
+        motionLabels().forEach(function (L) {
+            var d = Math.min.apply(null, m[L].map(function (x) { return dtw(v, x); })), lim = motionSelf(L, m[L]) * 2.2 + 0.1;
+            if (d > lim) return;
+            if (!best || d < best.d) { if (best) second = Math.min(second, best.d); best = { L: L, d: d }; } else second = Math.min(second, d);
+        });
+        return best && second > best.d * 1.15 ? best : null;
+    }
+    function motionList() {
+        var m = motionSet(), box = $('mlist'); box.innerHTML = '';
+        Object.keys(m).forEach(function (L) {
+            var d = document.createElement('div'); d.className = 'item';
+            d.innerHTML = '<span></span><button>Delete</button>'; d.firstChild.textContent = L + '  (' + m[L].length + ' tries' + (m[L].length < 3 ? ', needs 3 or more' : '') + ')';
+            d.lastChild.onclick = async function () { delete m[L]; selfCache = {}; await save(); motionList(); };
+            box.appendChild(d);
+        });
+    }
+    function addTrail(hands, W, H) { if (!hands.length) return; var p = hands[0][8]; trail.push({ x: p.x, y: p.y, t: Date.now() }); }
+    async function teachMotion(L) {
+        if (teaching) return;
+        if (!running) { $('motion-status').textContent = 'Start a conversation first so the camera is on, then come back.'; return; }
+        teaching = true; stopTeach = false; cancelAnimationFrame(loopTimer); $('settings').style.display = 'none';
+        busy.style.background = 'rgba(0,0,0,.35)';
+        var list = motionSet()[L] = motionSet()[L] || [], got = 0, asp = video.videoWidth / video.videoHeight, TRIES = 8;
+        for (var rep = 1; rep <= TRIES && !stopTeach && running; rep++) {
+            var ok = false;
+            for (var attempt = 0; attempt < 3 && !ok && !stopTeach && running; attempt++) {
+                for (var n = 2; n > 0 && !stopTeach; n--) { trail = []; setBusy('<span style="font-weight:normal">Try ' + rep + ' of ' + TRIES + '</span><br>Get ready for <b style="font-size:34px">' + L + '</b><br>keep your hands still, starting in ' + n + '<br><button id="btn-stopteach" class="big" style="margin-top:12px">Stop</button>'); hookStop(); await new Promise(function (r) { setTimeout(r, 1000); }); }
+                var frames = [], t0 = Date.now(), lastT = -1;
+                setBusy('<b style="font-size:34px">' + L + '</b><br>Make the sign now, then keep still<br><button id="btn-stopteach" class="big" style="margin-top:12px">Stop</button>'); hookStop();
+                while (Date.now() - t0 < 3200 && !stopTeach && running) {
+                    var hs = handsNow(); addTrail(hs); drawHands(hs);
+                    if (hs.length && video.currentTime !== lastT) { lastT = video.currentTime; frames.push(mframe(hs, asp)); }
+                    await new Promise(requestAnimationFrame);
+                }
+                var seg = trimMoving(frames);
+                if (seg && pathLen(seg) > 0.5) { list.push(mvec(seg)); got++; ok = true; }
+                if (!ok && !stopTeach) { setBusy('Did not see a clear movement.<br>Try again, a bit bigger.'); await new Promise(function (r) { setTimeout(r, 1200); }); }
+            }
+        }
+        selfCache = {}; await save();
+        busy.style.background = ''; setBusy(''); teaching = false; trail = []; motionList(); trainStatus();
+        $('motion-status').textContent = got ? 'Learned ' + L + ' from ' + got + ' tries.' + (got < 3 ? ' Record a few more, it needs at least 3.' : '') : 'No movement was seen, nothing was added.';
+        $('settings').style.display = 'flex';
+        if (running) tick();
+    }
+    $('btn-motion').onclick = function () { var L = $('motion-label').value.trim().toUpperCase(); if (!L) { $('motion-status').textContent = 'Type the letter or word first.'; return; } teachMotion(L); };
+    var mlastIdx = 0, mbuf = [], mon = false, mstart = 0, mlastMove = 0, motionHold = 0;
+    // called once per new camera picture while hands are in view; returns true while a moving sign may be happening
+    function motionStep(hands, now) {
+        if (!motionLabels().length) return false;
+        var q = mframe(hands, video.videoWidth / video.videoHeight); q.t = now; mbuf.push(q);
+        if (mbuf.length > 120) { mbuf.shift(); if (mon) { mstart = Math.max(0, mstart - 1); mlastIdx = Math.max(0, mlastIdx - 1); } }
+        var n = mbuf.length, ref = n - 1; while (ref > 0 && now - mbuf[ref].t < 150) ref--;
+        var a = mbuf[n - 1], b = mbuf[ref], mv = Math.max(Math.hypot(a.p[2] - b.p[2], a.p[3] - b.p[3]), Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1])) / a.s;
+        if (mv > MOVE) { if (!mon) { mon = true; mstart = Math.max(0, n - 8); } mlastMove = now; mlastIdx = n - 1; addTrail(hands); }
+        else if (mon && now - mlastMove > 350) {
+            var seg = trimMoving(mbuf.slice(mstart, mlastIdx + 3)); mon = false;
+            if (seg && pathLen(seg) > 0.5) {
+                var r = matchMotion(seg);
+                if (r) { addText(r.L.length > 1 ? r.L + ' ' : r.L); lastLetter = null; cand = null; lastSign = []; motionHold = now + 900; showBadge(r.L, false); setConf(1); mbuf = []; return true; }
+                showBadge('NOT SURE', true);
+            }
+            mbuf = [];
+        }
+        if (mon && mbuf[mstart] && now - mbuf[mstart].t > 5000) { mon = false; mbuf = []; }
+        return mon || now < motionHold;
+    }
+
+    // ── spelling help and tidy sentences ───────────────────────────────────
+    var WORDS = new Set(("the be to of and a in that have i it for not on with he as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us is are was were am been has had did does said made went came got going doing hello thanks thank please sorry yes okay morning night afternoon evening name friend family mum mother dad father brother sister son daughter baby child children boy girl man woman home house school class teacher student book read write learn help need love eat drink food water coffee tea milk bread breakfast lunch dinner hungry thirsty happy sad angry tired sick hot cold big small long short old young fast slow right left down here where why many much more less very too really maybe never always sometimes often today tomorrow yesterday week month monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december three four five six seven eight nine ten twenty thirty hundred red blue green yellow black white orange pink purple brown grey dog cat bird fish horse cow car bus train plane bike road street city town shop store market money phone computer internet email message text call talk speak listen hear watch show tell ask answer understand remember forget feel try start stop finish begin end open close walk run sit stand sleep wake play game music song dance sing movie picture photo draw paint cook clean wash wait meet visit travel drive ride fly buy sell pay cost free busy ready late early sure true false easy hard simple important different same another again together alone while until before during between under inside outside near far next last second third best better worse worst beautiful nice kind lovely great awesome terrible bad fine safe careful quiet loud deaf hearing sign auslan language interpreter english australia australian brisbane sydney melbourne perth adelaide hobart darwin canberra queensland victoria tasmania doctor hospital nurse dentist police fire ambulance emergency job boss office meeting project test exam homework lesson portal website file folder chat send receive group user account password login settings page link").split(' '));
+    var MYWORDS = []; try { MYWORDS = JSON.parse(localStorage.getItem('auslan_words') || '[]'); } catch (e) {}
+    var WLIST = ("the be to of and a in that have i it for not on with he as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us is are was were am been has had did does said made went came got going doing hello thanks thank please sorry yes okay morning night afternoon evening name friend family mum mother dad father brother sister son daughter baby child children boy girl man woman home house school class teacher student book read write learn help need love eat drink food water coffee tea milk bread breakfast lunch dinner hungry thirsty happy sad angry tired sick hot cold big small long short old young fast slow right left down here where why many much more less very too really maybe never always sometimes often today tomorrow yesterday week month monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december three four five six seven eight nine ten twenty thirty hundred red blue green yellow black white orange pink purple brown grey dog cat bird fish horse cow car bus train plane bike road street city town shop store market money phone computer internet email message text call talk speak listen hear watch show tell ask answer understand remember forget feel try start stop finish begin end open close walk run sit stand sleep wake play game music song dance sing movie picture photo draw paint cook clean wash wait meet visit travel drive ride fly buy sell pay cost free busy ready late early sure true false easy hard simple important different same another again together alone while until before during between under inside outside near far next last second third best better worse worst beautiful nice kind lovely great awesome terrible bad fine safe careful quiet loud deaf hearing sign auslan language interpreter english australia australian brisbane sydney melbourne perth adelaide hobart darwin canberra queensland victoria tasmania doctor hospital nurse dentist police fire ambulance emergency job boss office meeting project test exam homework lesson portal website file folder chat send receive group user account password login settings page link").split(' ');
+    function known(w) { return WORDS.has(w) || MYWORDS.indexOf(w) > -1 || /^\d+$/.test(w); }
+    function edit(a, b, max) {
+        if (Math.abs(a.length - b.length) > max) return max + 1;
+        var d = [], i, j; for (i = 0; i <= a.length; i++) { d[i] = [i]; } for (j = 0; j <= b.length; j++) d[0][j] = j;
+        for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) {
+            var c = a[i - 1] === b[j - 1] ? 0 : 1; d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+            if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+        }
+        return d[a.length][b.length];
+    }
+    function updateSuggest() {
+        var box = $('sugg'); box.innerHTML = '';
+        var m = textEl.textContent.match(/([A-Za-z']+)(\s*)$/); if (!m) return;
+        var w = m[1].toLowerCase(); if (w.length < 3 || known(w)) return;
+        if (!m[2] && running) return;   // still typing this word; wait for the space
+        var max = w.length <= 4 ? 1 : 2, out = [];
+        WLIST.concat(MYWORDS).forEach(function (c, idx) { var d = edit(w, c, max); if (d <= max) out.push({ c: c, d: d, i: idx }); });
+        out.sort(function (a, b) { return a.d - b.d || a.i - b.i; });
+        var lbl = document.createElement('span'); lbl.className = 'lbl'; lbl.textContent = out.length ? 'DID YOU MEAN' : 'NEW WORD'; box.appendChild(lbl);
+        out.slice(0, 3).forEach(function (o) {
+            var b = document.createElement('button'); b.textContent = o.c;
+            b.onclick = function () { var t = textEl.textContent; textEl.textContent = t.slice(0, t.length - m[0].length) + o.c.toUpperCase() + m[2]; lastLetter = null; updateSuggest(); };
+            box.appendChild(b);
+        });
+        var k = document.createElement('button'); k.textContent = 'Keep "' + w + '"';
+        k.onclick = function () { MYWORDS.push(w); try { localStorage.setItem('auslan_words', JSON.stringify(MYWORDS)); } catch (e) {} updateSuggest(); };
+        box.appendChild(k);
+    }
+    new MutationObserver(updateSuggest).observe(textEl, { childList: true, characterData: true, subtree: true });
+    function tidy(t) {
+        t = t.toLowerCase().replace(/\s+/g, ' ').trim(); if (!t) return t;
+        t = t.replace(/\bi\b/g, 'I').replace(/(^|[.!?]\s+)([a-z])/g, function (x, a, c) { return a + c.toUpperCase(); });
+        if (/[a-z0-9]$/i.test(t)) t += '.';
+        return t;
+    }
+    $('btn-tidy').onclick = function () { textEl.textContent = tidy(textEl.textContent); };
+
+    // ── camera, mirror, left-handed ────────────────────────────────────────
+    async function fillCameras() {
+        try {
+            var devs = (await navigator.mediaDevices.enumerateDevices()).filter(function (d) { return d.kind === 'videoinput'; }), sel = $('camera');
+            sel.innerHTML = '<option value="">Default camera</option>' + devs.map(function (d, i) { return '<option value="' + d.deviceId + '">' + ((d.label || 'Camera ' + (i + 1)).replace(/</g, '')) + '</option>'; }).join('');
+            sel.value = S.camera; if (sel.value !== S.camera) sel.value = '';
+        } catch (e) {}
+    }
+    $('camera').onchange = async function () { S.camera = $('camera').value; saveS(); if (running) { stopConv(); await startConv(); } };
+    $('mirror').checked = !!S.mirror; document.body.classList.toggle('mirror', !!S.mirror);
+    $('mirror').onchange = function () { S.mirror = $('mirror').checked; document.body.classList.toggle('mirror', S.mirror); saveS(); };
+    $('lefty').checked = !!S.lefty; $('lefty').onchange = function () { S.lefty = $('lefty').checked; lastShown = []; lastKept = []; lastHands = []; saveS(); };
+    fillCameras();
+    $('btn-settings').addEventListener('click', fillCameras);
+
+    // ── copy and save the text (only when you press) ───────────────────────
+    $('btn-copy').onclick = function () {
+        var t = textEl.textContent;
+        function done() { fixMsg('Copied.'); }
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { fixMsg('Could not copy.'); });
+        else { var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { fixMsg('Could not copy.'); } ta.remove(); }
+    };
+    $('btn-savetxt').onclick = function () {
+        var t = textEl.textContent; if (!t.trim()) { fixMsg('Nothing to save yet.'); return; }
+        var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t + '\n'], { type: 'text/plain' }));
+        a.download = 'auslan-text.txt'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    };
+
+    // ── profiles and backup ────────────────────────────────────────────────
+    function profStatus(t) { $('prof-status').textContent = t; }
+    function fillProfiles() { var sel = $('profile'); sel.innerHTML = ''; PROFILES.forEach(function (n) { var o = document.createElement('option'); o.value = n; o.textContent = n === 'default' ? 'Default' : n; sel.appendChild(o); }); sel.value = PROFILE; }
+    function saveProfiles() { try { localStorage.setItem('auslan_profiles', JSON.stringify(PROFILES)); localStorage.setItem('auslan_profile', PROFILE); } catch (e) {} }
+    async function switchProfile(name) {
+        if (name === PROFILE) return;
+        await save(); PROFILE = name; saveProfiles(); selfCache = {};
+        await load(); motionList(); trainStatus(); textEl.textContent = ''; fillProfiles(); profStatus('Now using the profile: ' + (name === 'default' ? 'Default' : name));
+    }
+    $('profile').onchange = function () { switchProfile($('profile').value); };
+    $('btn-newprof').onclick = async function () {
+        var n = (await portalPrompt('Name for the new profile (for example the signer\'s name):') || '').trim().slice(0, 30);
+        if (!n) return; if (PROFILES.some(function (x) { return x.toLowerCase() === n.toLowerCase(); })) { profStatus('That name is already used.'); return; }
+        await save(); PROFILES.push(n); PROFILE = n; saveProfiles(); DB = { own: {}, data: {} }; selfCache = {}; await save(); motionList(); trainStatus(); textEl.textContent = ''; fillProfiles();
+        profStatus('Created "' + n + '". It starts with no lessons: teach it with your camera.');
+    };
+    $('btn-delprof').onclick = async function () {
+        if (PROFILE === 'default') { profStatus('The Default profile cannot be deleted. Use "Delete everything saved" instead.'); return; }
+        if (!await portalConfirm('Delete the profile "' + PROFILE + '" and all its lessons?')) return;
+        var old = PROFILE; try { await idbSet(hkey(), null); } catch (e) {}
+        PROFILES = PROFILES.filter(function (x) { return x !== old; }); PROFILE = 'default'; saveProfiles(); selfCache = {};
+        await load(); motionList(); trainStatus(); fillProfiles(); profStatus('Deleted "' + old + '".');
+    };
+    $('btn-export').onclick = function () {
+        var data = { app: 'auslan', version: 1, profile: PROFILE, own: DB.own, motion: motionSet() };
+        var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+        a.download = 'auslan-lessons-' + (PROFILE === 'default' ? 'default' : PROFILE.replace(/[^\w-]+/g, '_')) + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+        profStatus('Saved your lessons to a file.');
+    };
+    $('btn-import').onclick = function () { $('file-lessons').click(); };
+    $('file-lessons').onchange = async function (e) {
+        var f = e.target.files[0]; e.target.value = ''; if (!f) return;
+        try {
+            var d = JSON.parse(await f.text()); if (!d || d.app !== 'auslan' || typeof d.own !== 'object') throw new Error('bad');
+            var ok = function (v) { return Array.isArray(v) && v.every(function (x) { return typeof x === 'number' && isFinite(x); }); }, added = 0, mAdded = 0, L;
+            if (!await portalConfirm('Add the lessons in this file to the profile "' + (PROFILE === 'default' ? 'Default' : PROFILE) + '"?')) return;
+            for (L in d.own) { if (!Array.isArray(d.own[L])) continue; var good = d.own[L].filter(ok).map(upgrade).filter(function (v) { return v.length === BASE + 30; }); if (good.length) { (DB.own[L] = DB.own[L] || []).push.apply(DB.own[L], good); added += good.length; } }
+            var m = motionSet(); for (L in (d.motion || {})) { var gm = (d.motion[L] || []).filter(function (v) { return ok(v) && v.length === MT * MDIM; }); if (gm.length) { (m[L] = m[L] || []).push.apply(m[L], gm); mAdded += gm.length; } }
+            selfCache = {}; await save(); motionList(); trainStatus(); profStatus('Added ' + added + ' lessons' + (mAdded ? ' and ' + mAdded + ' moving-sign tries' : '') + '.');
+        } catch (err) { profStatus('That file is not an Auslan lessons file.'); }
+    };
+    fillProfiles();
+
+    // ── practice and test ──────────────────────────────────────────────────
+    var pracMistakes = {};
+    async function runPractice() {
+        if (teaching) return;
+        var out = $('prac-out');
+        if (!running) { out.textContent = 'Start a conversation first so the camera is on, then come back.'; return; }
+        var set = $('prac-set').value, labs = Object.keys(DB.own).filter(function (L) {
+            return L !== '_' && L !== ' ' && DB.own[L].length >= 8 && (set === 'all' || (set === 'letters' ? /[A-Z]/.test(L) : /[0-9]/.test(L)));
+        });
+        if (!labs.length) { out.textContent = 'There are no signs to test yet. Teach some first.'; return; }
+        var N = Number($('prac-n').value), order = [];
+        while (order.length < N) { var bag = labs.slice().sort(function () { return Math.random() - 0.5; }); order = order.concat(bag); }
+        order = order.slice(0, N);
+        teaching = true; stopTeach = false; cancelAnimationFrame(loopTimer); $('settings').style.display = 'none'; busy.style.background = 'rgba(0,0,0,.35)';
+        var res = {}, mistakes = {}, asp = video.videoWidth / video.videoHeight, i;
+        for (i = 0; i < order.length && !stopTeach && running; i++) {
+            var T = order[i], buf = [], okRun = 0, wrongRun = 0, wrongL = null, verdict = 'unsure', t0 = Date.now(), lastT = -1;
+            var head = '<span style="font-weight:normal">' + (i + 1) + ' of ' + order.length + '</span><br>Make the sign for <b style="font-size:44px">' + nice(T) + '</b><br><button id="btn-stopteach" class="big" style="margin-top:12px">Stop</button>';
+            setBusy(head); hookStop(); await new Promise(function (r) { setTimeout(r, 900); });
+            t0 = Date.now(); lastHands = []; lastVideoTime = -1;
+            while (Date.now() - t0 < 7000 && !stopTeach && running) {
+                var hs = handsNow(); drawHands(hs);
+                if (hs.length && video.currentTime !== lastT) {
+                    lastT = video.currentTime;
+                    buf.push(features(hs, asp)); if (buf.length > 12) buf.shift();
+                    var r = classify(video, hs, asp), sure = r && r.conf * 100 >= S.conf;
+                    if (sure && r.label === T) { okRun++; wrongRun = 0; } else if (sure && r.label !== '_' && r.label !== ' ') { if (r.label === wrongL) wrongRun++; else { wrongL = r.label; wrongRun = 1; } okRun = 0; } else { okRun = 0; wrongRun = Math.max(0, wrongRun - 1); }
+                    if (okRun >= 8) { verdict = 'right'; break; }
+                    if (wrongRun >= 12) { verdict = 'wrong'; break; }
+                }
+                await new Promise(requestAnimationFrame);
+            }
+            var rr = res[T] = res[T] || { right: 0, wrong: 0, unsure: 0, said: {} };
+            rr[verdict]++; if (verdict === 'wrong') rr.said[wrongL] = (rr.said[wrongL] || 0) + 1;
+            if (verdict !== 'right' && buf.length >= 8) (mistakes[T] = mistakes[T] || []).push.apply(mistakes[T], buf);
+            setBusy(verdict === 'right' ? '<b style="font-size:30px">CORRECT</b>' : verdict === 'wrong' ? '<b style="font-size:30px">IT READ ' + nice(wrongL) + '</b>' : '<b style="font-size:30px">NOT SURE</b>');
+            await new Promise(function (r2) { setTimeout(r2, 800); });
+        }
+        busy.style.background = ''; setBusy(''); teaching = false; trail = [];
+        var tR = 0, tW = 0, tU = 0, rows = '';
+        Object.keys(res).sort().forEach(function (L) {
+            var q = res[L]; tR += q.right; tW += q.wrong; tU += q.unsure; var n = q.right + q.wrong + q.unsure;
+            rows += '<div class="line"><span>' + nice(L) + '</span><span>' + q.right + ' of ' + n + ' right' + (q.wrong ? ', read as ' + Object.keys(q.said).join(', ') : '') + (q.unsure ? ', ' + q.unsure + ' not sure' : '') + '</span></div>';
+        });
+        var tot = tR + tW + tU;
+        out.innerHTML = tot ? '<div class="tot">' + tR + ' OF ' + tot + ' RIGHT</div><div>' + tW + ' wrong, ' + tU + ' not sure</div>' + rows : 'Stopped.';
+        pracMistakes = mistakes;
+        if (Object.keys(mistakes).length) {
+            var b = document.createElement('button'); b.textContent = 'Add the missed ones to my lessons';
+            b.onclick = async function () { var c = 0; Object.keys(pracMistakes).forEach(function (L) { (DB.own[L] = DB.own[L] || []).push.apply(DB.own[L], pracMistakes[L]); c += pracMistakes[L].length; }); pracMistakes = {}; await save(); trainStatus(); b.remove(); out.insertAdjacentHTML('beforeend', '<div>Added ' + c + ' pictures. Run the test again to see if it improved.</div>'); };
+            out.appendChild(b);
+        }
+        $('settings').style.display = 'flex';
+        if (running) tick();
+    }
+    $('btn-practice').onclick = runPractice;
+
+    // Icons: use the Portal's own icon set (assets/js/core/portal_site_icons.js) for every button.
+    (function () {
+        var P = window.PortalIcons; if (!P || !P.paths) return;
+        var names = ['play', 'stop', 'volume', 'gear', 'hand', 'arrow-left'].concat(['broom', 'check', 'clipboard', 'hand', 'pencil', 'plus', 'rotate-left', 'save', 'target', 'trash', 'upload']);
+        names.forEach(function (n) {
+            var d = P.paths(n); if (!d) return;
+            document.documentElement.style.setProperty('--i-' + n, 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>') + '")');
+        });
+        ['btn-undo', 'btn-fix', 'btn-tidy', 'btn-copy', 'btn-savetxt', 'btn-practice', 'btn-export', 'btn-import', 'btn-newprof', 'btn-delprof', 'btn-wipe', 'btn-motion', 'btn-fixok'].forEach(function (id) { var b = document.getElementById(id); if (b) b.classList.add('ico'); });
+    })();
+
+    // Back: close this window if it was opened from the Portal (the Extensions page opens it in a new one), otherwise go back.
+    $('btn-back').onclick = function () {
+        if (running) stopConv();
+        if (window.opener || history.length <= 1) { window.close(); setTimeout(function () { location.href = 'settings.html'; }, 250); }
+        else history.back();
+    };
+    var recent = [], featBuf = [], lastSign = [], commitPos = null, breakN = 0;
+    // Where the hands were when a letter was typed. Moving them a little, or a clear break, lets the same letter be typed again (ZOO, HELLO).
+    function handPos(hands) {
+        var asp = video.videoWidth / video.videoHeight;
+        return hands.map(function (h) {
+            var sz = 0; for (var i = 1; i < 21; i++) sz = Math.max(sz, Math.hypot((h[i].x - h[0].x) * asp, h[i].y - h[0].y));
+            return { wx: h[0].x * asp, wy: h[0].y, tx: h[8].x * asp, ty: h[8].y, s: sz || 1e-6 };
+        }).sort(function (a, b) { return a.wx - b.wx; });
+    }
+    function movedSince(pos, cur) {
+        var m = 0; for (var i = 0; i < Math.min(pos.length, cur.length); i++) m = Math.max(m, Math.max(Math.hypot(cur[i].wx - pos[i].wx, cur[i].wy - pos[i].wy), Math.hypot(cur[i].tx - pos[i].tx, cur[i].ty - pos[i].ty)) / pos[i].s);
+        return m;
+    }
+    var cand = null, candSince = 0, lastLetter = null, lastCommit = 0, quietSince = 0;
+    $('btn-start').onclick = function () { running ? stopConv() : startConv(); };
+    async function startConv() {
+        if (!videoLM) { portalToast('The hand finder is not ready yet.'); return; }
+        var vc = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } };
+        try { stream = await navigator.mediaDevices.getUserMedia({ video: S.camera ? Object.assign({ deviceId: { exact: S.camera } }, vc) : Object.assign({ facingMode: 'user' }, vc), audio: false }); }
+        catch (e0) { try { stream = await navigator.mediaDevices.getUserMedia({ video: vc, audio: false }); } catch (e) { portalToast('Could not use the camera. Check the browser permission for this page.'); return; } }
+        fillCameras();
+        video.srcObject = stream; await video.play(); layoutVideo(); lastVideoTime = -1; lastHands = [];
+        photo.style.display = 'none'; video.style.display = 'block'; overlay.style.display = 'block'; imglabel('');
+        running = true; document.body.classList.add('live'); $('btn-start').textContent = 'Stop Conversation'; imgbox.style.cursor = 'default';
+        cand = null; lastLetter = null; quietSince = Date.now();
+        tick();
+    }
+    function stopConv() {
+        running = false; document.body.classList.remove('live'); cancelAnimationFrame(loopTimer);
+        if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null;
+        video.style.display = 'none'; overlay.style.display = 'none'; showBadge(null); trainStatus();
+        $('btn-start').textContent = 'Start Conversation'; imgbox.style.cursor = 'pointer';
+    }
+    function tick() {
+        if (!running || teaching) return;
+        if (video.currentTime === lastVideoTime) { loopTimer = requestAnimationFrame(tick); return; }  // wait for a new camera picture
+        var now = Date.now(), hands = handsNow();
+        drawHands(hands);
+        if (!hands.length) {
+            showBadge('No hands found'); setConf(0); cand = null; recent = []; featBuf = [];
+            if (now - quietSince > 1800) { lastLetter = null; if (textEl.textContent && !/\s$/.test(textEl.textContent)) addText(' '); quietSince = now; }
+        } else {
+            quietSince = now;
+            var inMotion = motionStep(hands, now);
+            var curPos = handPos(hands);
+            if (lastLetter && commitPos && now - lastCommit > 250 && movedSince(commitPos, curPos) > 0.3) { lastLetter = null; commitPos = null; }
+            try { featBuf.push(features(hands, video.videoWidth / video.videoHeight)); if (featBuf.length > 14) featBuf.shift(); } catch (e) {}
+            var r = classify(video, hands, video.videoWidth / video.videoHeight), sure = r && r.conf * 100 >= S.conf;
+            // steady the answer: use the most common sure answer over the last few looks
+            recent.push(sure ? r.label : '?'); if (recent.length > 8) recent.shift();
+            if (sure) { var cnt = {}, top = r.label; recent.forEach(function (x) { cnt[x] = (cnt[x] || 0) + 1; if (x !== '?' && cnt[x] > (cnt[top] || 0)) top = x; }); r = { label: top, conf: r.conf }; }
+            if (r && !(sure && r.label === '_')) { showBadge(sure ? nice(r.label) + '  ' + Math.round(r.conf * 100) + '%' : 'NOT SURE', !sure); setConf(sure ? r.conf : 0); } else if (!r) showBadge('Nothing learned');
+            if (sure && r.label === '_') { cand = null; lastLetter = null; showBadge('REST'); setConf(0); }
+            else if (inMotion) { cand = null; showBadge('MOVING'); }
+            else if (sure) {
+                if (lastLetter) { if (r.label === lastLetter) breakN = 0; else if (++breakN >= 6) { lastLetter = null; commitPos = null; } }
+                if (!cand || cand.label !== r.label) { cand = { label: r.label }; candSince = now; }
+                else if (r.label === lastLetter && S.repeat > 0 && now - lastCommit >= S.repeat * 100) { addText(r.label); lastSign = featBuf.slice(-12); lastCommit = now; }
+                else if (now - candSince >= S.hold * 100 && r.label !== lastLetter) { addText(r.label); lastSign = featBuf.slice(-12); lastLetter = r.label; commitPos = curPos; breakN = 0; lastCommit = now; candSince = now + 400; }
+            } else { cand = null; if (lastLetter && ++breakN >= 10) { lastLetter = null; commitPos = null; } }
+        }
+        loopTimer = requestAnimationFrame(tick);
+    }
+
+    // ── checking the lessons ────────────────────────────────────────────────
+    $('btn-check').onclick = function () {
+        var out = $('check-out'), samples = [], L, i;
+        for (L in DB.own) DB.own[L].forEach(function (f, idx) { samples.push({ L: L, f: f, blk: Math.floor(idx / 10) % 2, two: handCount(f) === 2 }); });
+        if (samples.length < 40) { out.textContent = 'Teach it some signs first.'; return; }
+        var per = {}, conf = {};
+        samples.forEach(function (t) {
+            var p = per[t.L] = per[t.L] || { n: 0, ok: 0, two: 0 }; p.n++; if (t.two) p.two++;
+            var best = null, bd = 1e18;
+            samples.forEach(function (u) {
+                if (u.blk === t.blk) return;           // compare against the other half of the recording
+                var d = 0; for (var k = 0; k < t.f.length; k++) { var x = t.f[k] - u.f[k]; d += x * x; }
+                if (d < bd) { bd = d; best = u; }
+            });
+            if (best) { if (best.L === t.L) p.ok++; else { var c = conf[t.L] = conf[t.L] || {}; c[best.L] = (c[best.L] || 0) + 1; } }
+        });
+        var rows = [], tot = 0, good = 0;
+        Object.keys(per).sort().forEach(function (k) {
+            var p = per[k], acc = p.n ? p.ok / p.n : 0, mix = '', top = 0; tot += p.n; good += p.ok;
+            var c = conf[k] || {}; for (var o in c) if (c[o] > top) { top = c[o]; mix = o; }
+            var twoPct = Math.round(100 * p.two / p.n), uneven = twoPct > 15 && twoPct < 85;
+            if (acc < 0.8 || uneven) rows.push('<b>' + nice(k) + '</b>: ' + Math.round(acc * 100) + '% steady' + (mix && acc < 0.8 ? ', mixed up with <b>' + nice(mix) + '</b>' : '') + (uneven ? ', two hands found in only ' + twoPct + '% of the recording (hands overlapping?)' : ''));
+        });
+        out.innerHTML = '<div>Overall: ' + Math.round(100 * good / tot) + '% of recordings matched themselves.</div>' + (rows.length ? '<div style="margin-top:6px">Record these again:</div>' + rows.join('<br>') : '<div>Everything looks steady.</div>');
+    };
+
+    // ── teaching from the camera ────────────────────────────────────────────
+    var stopTeach = false;
+    async function teachOne(L, label, count, replace, wait) {
+        var CNT = count || S.shots || 60, got = 0, tries = 0, list = DB.own[L] = replace ? [] : (DB.own[L] || []);
+        for (var n = wait || 3; n > 0 && !stopTeach && running; n--) { setBusy(label + (L === '_' ? 'REST: relax your hands and move them around<br>between signs, like you would while typing' : L === ' ' ? 'SPACE: make the sign you want to use<br>for a gap between words' : 'Make the sign for <b style="font-size:34px">' + L + '</b>') + '<br>starting in ' + n + '<br><button id="btn-stopteach" class="big" style="margin-top:12px">Stop</button>'); hookStop(); await new Promise(function (r) { setTimeout(r, 1000); }); }
+        while (got < CNT && tries < CNT * 8 + 100 && running && !stopTeach) {
+            tries++; var hands = handsNow(); drawHands(hands);
+            if (hands.length) { list.push(features(hands, video.videoWidth / video.videoHeight)); got++; }
+            setBusy(label + 'Recording <b style="font-size:34px">' + nice(L) + '</b><br>' + got + ' of ' + CNT + (hands.length ? '' : '<br>(show your hands to the camera)') + '<br><button id="btn-stopteach" class="big">Stop</button>', got / CNT);
+            hookStop(); await new Promise(function (r) { setTimeout(r, 120); });
+        }
+        return got;
+    }
+    function hookStop() { var b = $('btn-stopteach'); if (b) b.onclick = function () { stopTeach = true; }; }
+    // Between signs in the setup: stop and wait until the person presses Next Character.
+    async function waitNext(prev, next, doneCount, total) {
+        var go = false; showBadge(''); setConf(0);
+        setBusy('<span style="font-weight:normal">' + doneCount + ' of ' + total + ' done</span><br><b class="done">' + nice(prev) + ' DONE</b><br>Next sign: <b>' + nice(next) + '</b><br><button id="btn-next" class="big" style="margin-top:14px">Next Character</button> <button id="btn-stopteach" class="big" style="margin-top:14px">Stop</button>');
+        hookStop(); $('btn-next').onclick = function () { go = true; };
+        while (!go && !stopTeach && running) { drawHands(handsNow()); await new Promise(function (r) { setTimeout(r, 60); }); }
+    }
+    async function runTeach(letters, opt) {
+        opt = opt || {};
+        if (teaching) return;
+        if (!running) { $('teach-status').textContent = 'Start a conversation first so the camera is on, then come back.'; return; }
+        teaching = true; stopTeach = false; cancelAnimationFrame(loopTimer); $('settings').style.display = 'none';
+        busy.style.background = 'rgba(0,0,0,.35)';
+        var total = 0, done = 0;
+        for (var i = 0; i < letters.length && !stopTeach && running; i++) { total += await teachOne(letters[i], letters.length > 1 ? '<span style="font-weight:normal">' + (i + 1) + ' of ' + letters.length + '</span><br>' : '', opt.count, opt.replace, i > 0 ? opt.wait : (opt.first || 3)); done++; await save(); if (opt.pause && i < letters.length - 1 && !stopTeach && running) await waitNext(letters[i], letters[i + 1], i + 1, letters.length); }
+        busy.style.background = ''; setBusy(''); teaching = false; trainStatus();
+        $('teach-status').textContent = total ? 'Added ' + total + ' pictures across ' + done + ' sign' + (done === 1 ? '' : 's') + '.' : 'No hands were found, nothing was added.';
+        if (opt.done) { opt.done(!stopTeach && running && done >= letters.length && total > 0, done, total); if (running) tick(); return; }
+        $('settings').style.display = 'flex';
+        if (running) tick();
+    }
+    // ── first-time setup (opened from the Portal Extensions page) ───────────
+    function extUser() { try { return (localStorage.getItem('loggedInUser') || '').toLowerCase(); } catch (e) { return ''; } }
+    function setSetupDone(on) {
+        try {
+            var k = '_portal_ext_setup_' + extUser(), o = JSON.parse(localStorage.getItem(k) || '{}') || {};
+            if (on) o.auslan = true; else delete o.auslan;
+            localStorage.setItem(k, JSON.stringify(o));
+        } catch (e) {}
+    }
+    var suBox = $('setup-panel');
+    function setupSets() {
+        var L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), N = '0123456789'.split(''), X = [' ', '_'];
+        return { all: L.concat(N, X), letters: L.concat(X), numbers: N.concat(X) };
+    }
+    function showSetup(state, info) {
+        var box = $('setup'); box.style.display = 'flex';
+        if (state === 'done') {
+            suBox.innerHTML = '<h2>SETUP DONE</h2><p>Auslan has learned ' + info + ' signs from your hands. Your pictures are saved in this browser, so next time you can open Auslan and start straight away.</p><div class="acts"><button id="su-use">Start using Auslan</button></div>';
+            $('su-use').onclick = function () { box.style.display = 'none'; };
+            return;
+        }
+        if (state === 'stopped') {
+            suBox.innerHTML = '<h2>SETUP STOPPED</h2><p>The signs recorded so far are saved. Setup is not finished yet: press Setup on the Extensions page again to finish it.</p><div class="acts"><button id="su-again">Try again now</button><button id="su-close">Close</button></div>';
+            $('su-again').onclick = function () { showSetup('ask'); }; $('su-close').onclick = function () { box.style.display = 'none'; };
+            return;
+        }
+        var counts = [[20, 'Quick'], [40, 'Light'], [60, 'Recommended'], [100, 'More accurate'], [150, 'Most accurate']];
+        suBox.innerHTML = '<h2>SETUP</h2>' +
+            '<p>Auslan learns from your own hands, so it needs some pictures of every sign. A few minutes now makes it much more accurate. It goes through every sign one after another: A to Z, then 0 to 9, then SPACE and REST. After each sign it stops and waits. Press Next Character when you are ready, then there is a 5 second countdown, and it takes the pictures while you hold the next sign.</p>' +
+            '<div><div class="q">Pictures to take of each character</div><select id="su-n" aria-label="Pictures to take of each character"></select></div>' +
+            '<p>Sit about an arm\'s length from the camera in good light, with a plain background behind you. Move your hands a little while each sign records. For signs that use two hands, keep both in view.</p>' +
+            '<div class="acts"><button id="su-go">Start setup</button><button id="su-later">Later</button></div>';
+        function fill() {
+            var n = Number($('su-n').value || S.shots || 60), sel = $('su-n'), signs = setupSets().all.length;
+            sel.innerHTML = counts.map(function (c) { var mins = Math.max(1, Math.round(signs * (8 + c[0] * 0.13) / 60)); return '<option value="' + c[0] + '">' + c[0] + ' pictures, ' + c[1] + ' (about ' + mins + ' minute' + (mins === 1 ? '' : 's') + ')</option>'; }).join('');
+            sel.value = String(counts.some(function (c) { return c[0] === n; }) ? n : 60);
+        }
+        fill();
+        $('su-later').onclick = function () { box.style.display = 'none'; };
+        $('su-go').onclick = async function () {
+            var n = Number($('su-n').value), list = setupSets().all;
+            S.shots = n; $('shots').value = n; $('v-shots').textContent = n; saveS();
+            box.style.display = 'none';
+            if (!running) await startConv();
+            if (!running) { box.style.display = 'flex'; var oe = $('su-err'); if (oe) oe.remove(); suBox.insertAdjacentHTML('afterbegin', '<p id="su-err">The camera could not start. Allow the camera for this page, then press Start setup again.</p>'); return; }
+            runTeach(list, { count: n, replace: true, wait: 5, first: 5, pause: true, done: function (finished, done) {
+                if (finished) { setSetupDone(true); showSetup('done', Math.max(0, done - 2)); } else showSetup('stopped');
+            } });
+        };
+    }
+    if (/[?&]setup=1/.test(location.search)) {
+        var suWait = setInterval(function () { if (videoLM) { clearInterval(suWait); showSetup('ask'); } }, 300);
+        setTimeout(function () { clearInterval(suWait); }, 60000);
+    }
+
+    $('btn-teach').onclick = function () { runTeach([$('teach-letter').value]); };
+    $('btn-guide').onclick = function () {
+        var set = $('guide-set').value, L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), N = '0123456789'.split('');
+        var extra = [' ', '_'];
+        runTeach((set === 'letters' ? L : set === 'numbers' ? N : L.concat(N)).concat(extra));
+    };
+
+    init();
+})();
+</script>
+</body>
+</html>

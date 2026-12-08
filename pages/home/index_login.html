@@ -1,0 +1,2403 @@
+<meta charset="utf-8">
+<script src="assets/js/core/portal_escape.js"></script>
+<script src="assets/js/core/portal_api.js"></script><script src="assets/js/core/portal_dialog.js"></script>
+
+<div id="info-modal-overlay">
+    <div id="info-modal-box">
+        <div id="info-modal-title">INFO</div>
+        <div id="info-modal-body"></div>
+        <button id="info-modal-close" onclick="closeInfoModal()">✕ CLOSE</button>
+    </div>
+</div>
+
+<div id="auth-modal">
+  <div id="auth-box">
+    <div id="auth-title">LOGIN</div>
+    <div id="auth-sub">// SECURE AUTHENTICATION REQUIRED //</div>
+    <div id="db-status" style="font-size:10px;letter-spacing:1px;color:#555;text-align:center;margin-bottom:8px;min-height:14px;">Checking database connection...</div>
+    <div id="auth-error"></div>
+    <div id="lockout-bar"></div>
+
+    <!-- STEP PROGRESS — register mode only -->
+    <div id="reg-progress" style="display:none;justify-content:center;gap:8px;margin-bottom:14px;">
+      <div class="reg-dot" data-step="1"><span>1</span></div>
+      <div class="reg-dot-line"></div>
+      <div class="reg-dot" data-step="2"><span>2</span></div>
+      <div class="reg-dot-line"></div>
+      <div class="reg-dot" data-step="3"><span>3</span></div>
+    </div>
+
+    <div id="auth-columns" style="display:flex;gap:26px;align-items:flex-start;">
+    <div id="auth-step1" style="flex:1;min-width:0;">
+
+      <!-- ── LOGIN FIELDS (always visible in login mode; reused as register Step 1) ── -->
+      <div class="auth-field-wrap" id="auth-name-wrap" style="display:none;">
+        <div class="auth-lbl-row">
+          <label class="auth-lbl" for="auth-name">YOUR NAME</label>
+          <button class="info-btn" onclick="showInfo('YOUR NAME','This is so teachers can identify you if needed.')">?</button>
+        </div>
+        <div class="auth-input-wrap"><input id="auth-name" class="auth-input" maxlength="32" autocomplete="off" placeholder="YOUR_NAME"/></div>
+      </div>
+      <div class="auth-field-wrap" id="auth-user-wrap">
+        <div class="auth-lbl-row">
+          <label class="auth-lbl" for="auth-user">USERNAME</label>
+          <button class="info-btn" onclick="showInfo('USERNAME','This is what other people on this website will see.')">?</button>
+        </div>
+        <div class="auth-input-wrap"><input id="auth-user" class="auth-input" maxlength="20" autocomplete="username" spellcheck="false" placeholder="YOUR_USERNAME"/></div>
+      </div>
+      <div class="auth-field-wrap" id="auth-pass-wrap">
+        <div class="auth-lbl-row">
+          <label class="auth-lbl" for="auth-pass">PASSWORD</label>
+          <button class="info-btn" onclick="showInfo('PASSWORD',&quot;This keeps your account secure. Minimum 5 characters.&quot;)">?</button>
+        </div>
+        <div class="auth-input-wrap">
+          <input id="auth-pass" class="auth-input" type="password" maxlength="64" autocomplete="current-password" placeholder="••••••••" style="padding-right:36px;" onkeydown="if(event.key==='Enter')authLogin()"/>
+          <button class="toggle-pass" onclick="togglePassword()">
+            <svg id="eye-open" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg id="eye-closed" viewBox="0 0 24 24" style="display:none;"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- ── REGISTER STEP 2 — school info ── -->
+      <div id="reg-step-2" style="display:none;">
+        <div class="auth-field-wrap" id="auth-email-wrap">
+          <div class="auth-lbl-row">
+            <label class="auth-lbl" for="auth-email">SCHOOL EMAIL</label>
+            <button class="info-btn" onclick="showInfo('SCHOOL EMAIL','We require your email so if your account gets lost — just send an email to [admin contact removed]')">?</button>
+          </div>
+          <div class="auth-input-wrap"><input id="auth-email" class="auth-input" type="email" maxlength="64" autocomplete="email" placeholder="YOUR.EMAIL@SCHOOL.EDU.AU"/></div>
+        </div>
+        <div class="auth-field-wrap" id="auth-grade-wrap">
+          <div class="auth-lbl-row">
+            <label class="auth-lbl" for="auth-grade">YEAR GROUP / ROLE</label>
+            <button class="info-btn" onclick="showInfo('YEAR GROUP / ROLE','We require your school grade so we know what you are allowed to see.')">?</button>
+          </div>
+          <div class="auth-input-wrap">
+            <select id="auth-grade" class="auth-input" onchange="handleGradeChange()" style="cursor:pointer;background:#050505;">
+              <option value="">-- SELECT --</option>
+              <option value="7">Year 7</option>
+              <option value="8">Year 8</option>
+              <option value="9">Year 9</option>
+              <option value="10">Year 10</option>
+              <option value="11">Year 11</option>
+              <option value="12">Year 12</option>
+              <option value="__teacher__">Teacher</option>
+            </select>
+          </div>
+          <div class="auth-lbl-row">
+              <label class="auth-lbl" for="auth-grade">SCHOOL</label>
+              <button class="info-btn" onclick="showInfo('SCHOOL','We require your school so we know which school needs info when they ask.')">?</button>
+            </div>
+            <div class="auth-input-wrap">
+              <select id="auth-school" class="auth-input" style="cursor:pointer;background:#050505;">
+                <option value="">-- SELECT --</option>
+                <option value="St_Brendans_College">St Brendan's College</option>
+                <option value="St_Ursulas_College">St Ursula's College</option>
+                <option value="Heights_College">Heights College</option>
+                <option value="Yeppoon_State_High_School">Yeppoon State High School</option>
+                <option value="Emmaus_College">Emmaus College</option>
+                <option value="Rocky_Grammar">Rocky Grammar</option>
+                <option value="__other__">My school isn't here</option>
+              </select>
+            </div>
+          <div id="auth-teacher-code-wrap" style="display:none;margin-top:8px;">
+            <input id="auth-teacher-code" class="auth-input" placeholder="ENTER TEACHER CODE" maxlength="32" autocomplete="off"/>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── REGISTER STEP 3 — storage + agreement ── -->
+      <div id="reg-step-3" style="display:none;">
+        <div class="auth-lbl-row">
+            <label class="auth-lbl">WHERE TO STORE YOUR DATA</label>
+            <button class="info-btn" onclick="showInfo('DATA STORAGE','Your private files, messages, and other portal data are cached on this device for fast loading. Choose a folder on your computer (visible in your normal file explorer), or let the browser manage it for you automatically.')">?</button>
+          </div>
+          <div id="storage-choice-wrap" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+            <button type="button" class="auth-input" id="storage-folder-btn" onclick="handleChooseStorageFolder()"
+                style="text-align:left;cursor:pointer;background:#050505;display:flex;align-items:center;justify-content:space-between;">
+                <span id="storage-folder-btn-label">📁 CHOOSE A FOLDER ON MY COMPUTER</span>
+                <span style="color:var(--portal-green-soft);font-size:10px;">RECOMMENDED</span>
+            </button>
+            <div id="storage-folder-status" style="font-size:10px;color:#555;letter-spacing:0.5px;min-height:14px;"></div>
+            <div id="storage-fallback-note" style="display:none;font-size:10px;color:#888;letter-spacing:0.5px;line-height:1.6;">
+                Your browser doesn't support picking a folder directly (this works in Chrome and Edge). Your data will be
+                stored safely in this browser instead — it'll work the same, it just won't appear as a visible folder.
+            </div>
+          </div>
+
+        <!-- T&C checkbox lives here for register mode (step 3, final step) -->
+        <div id="tnc-wrap-reg" style="margin:4px 0 4px;">
+          <label style="display:flex;align-items:flex-start;gap:9px;cursor:pointer;font-size:10px;letter-spacing:1px;color:var(--portal-green-soft);line-height:1.5;">
+            <input type="checkbox" id="tnc-check-reg" style="margin-top:2px;accent-color:var(--portal-green);flex-shrink:0;">
+            <span>I agree to the <span onclick="openTnC()" style="color:var(--portal-green);text-decoration:underline;cursor:pointer;letter-spacing:1px;">TERMS &amp; CONDITIONS</span> of this portal.</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- ── QR LOGIN — right column, login mode only. Steam-style: this  -->
+      <!-- is NOT "scan with any camera app and you're in" — the code     -->
+      <!-- encodes a link to qr_approve.html, which only does anything if -->
+      <!-- the phone opening it already has its own separately            -->
+      <!-- authenticated Portal session. See api/qr-login.js and the      -->
+      <!-- qr_login_approve action in self-account-action.js for the      -->
+      <!-- server side of this — nothing here decides who gets in, it     -->
+      <!-- only ever reports what the server has already decided.         -->
+      <div id="qr-login-column" style="flex:0 0 200px;display:flex;flex-direction:column;align-items:center;gap:10px;padding-left:26px;border-left:1px solid color-mix(in srgb, var(--portal-green) 15%, transparent);">
+        <div style="font-size:10px;letter-spacing:1px;color:var(--portal-green-soft);text-align:center;">SCAN WITH YOUR PHONE</div>
+        <div id="qr-login-code" style="background:#fff;padding:8px;border-radius:4px;width:164px;height:164px;display:flex;align-items:center;justify-content:center;"></div>
+        <div id="qr-login-status" style="font-size:10px;letter-spacing:1px;color:#666;text-align:center;min-height:28px;">Generating code…</div>
+        <div style="font-size:9px;letter-spacing:0.5px;color:#555;text-align:center;line-height:1.5;">Your phone needs to already be logged in to Portal — scanning opens an approval page there, it doesn't log in with a photo or fingerprint.</div>
+      </div>
+    </div>
+
+      <!-- T&C checkbox — login mode only (register mode uses tnc-check-reg in step 3 instead) -->
+      <div id="tnc-wrap" style="margin:10px 0 4px;">
+        <label style="display:flex;align-items:flex-start;gap:9px;cursor:pointer;font-size:10px;letter-spacing:1px;color:var(--portal-green-soft);line-height:1.5;">
+          <input type="checkbox" id="tnc-check" style="margin-top:2px;accent-color:var(--portal-green);flex-shrink:0;">
+          <span>I agree to the <span onclick="openTnC()" style="color:var(--portal-green);text-decoration:underline;cursor:pointer;letter-spacing:1px;">TERMS &amp; CONDITIONS</span> of this portal.</span>
+        </label>
+      </div>
+
+      <!-- Cloudflare Turnstile — one verification per page load, shared by -->
+      <!-- both login and registration since they're the same page session. -->
+      <div id="turnstile-wrap" style="margin:10px 0 4px;display:flex;flex-direction:column;align-items:center;gap:6px;">
+        <div id="turnstile-widget"></div>
+        <div id="turnstile-status" style="display:none;align-items:center;justify-content:center;gap:8px;width:100%;font-size:13px;font-weight:bold;letter-spacing:2px;color:var(--portal-green);border:1px solid var(--portal-green);background:color-mix(in srgb, var(--portal-green) 10%, transparent);padding:10px;border-radius:3px;box-shadow:0 0 8px color-mix(in srgb, var(--portal-green) 35%, transparent);box-sizing:border-box;"><span style="font-size:16px;">✓</span> VERIFIED — NOT A BOT</div>
+      </div>
+
+      <button class="auth-btn" id="auth-login-btn" onclick="authLogin()">▶ LOGIN</button>
+      <button class="auth-btn secondary" id="auth-reg-btn" onclick="showCreateChooser()">+ CREATE ACCOUNT</button>
+      <button class="auth-btn muted" id="forgot-btn" onclick="openForgotPassword()" style="margin-top:-2px;">✉ FORGOT PASSWORD?</button>
+      <a class="auth-btn muted" href="about_us.html" style="margin-top:-2px;display:block;text-align:center;text-decoration:none;box-sizing:border-box;">ℹ About Portal</a>
+
+      <!-- Register-mode step navigation (Back/Next/Submit) -->
+      <div id="reg-nav" style="display:none;gap:8px;">
+        <button class="auth-btn secondary" id="reg-step-back-btn" onclick="regStepBack()" style="flex:1;border-color:#444;color:#888;box-shadow:none;">← BACK</button>
+        <button class="auth-btn" id="reg-step-next-btn" onclick="regStepNext()" style="flex:1;">NEXT ▶</button>
+      </div>
+      <button class="auth-btn secondary" id="auth-back-btn" onclick="cancelRegister()" style="display:none;border-color:#444;color:#555;box-shadow:none;">✕ CANCEL REGISTRATION</button>
+
+      <div id="auth-status"></div>
+    </div>
+  </div>
+</div>
+
+<script src="assets/js/config/supabase_config.js"></script>
+<script src="assets/js/core/portal_data.js"></script>
+<script src="assets/js/core/db.js"></script>
+<script src="assets/js/core/portal_local_store.js"></script>
+<script src="vendor/qrcode.min.js"></script>
+<script src="assets/js/config/turnstile_config.js"></script>
+<!-- Cloudflare Turnstile — bot-check for login + registration. Explicit render -->
+<!-- mode (no auto-render attribute) so we control exactly when/where it mounts -->
+<!-- and can wire success/expiry into the rest of the auth flow below. -->
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=_portalTurnstileOnLoad" async defer></script>
+<script src="assets/js/config/gis_config.js"></script>
+<!-- Google Identity Services — "Create Account via Google" -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+'use strict';
+
+// T&C version — bump this string to force all users to re-agree
+const TNC_VERSION = '2025-03-09-v1';
+
+// ── SECURITY: ANTI-DEVTOOLS & ANTI-IFRAME ─────────────────────────────────────
+if (window.self !== window.top) window.top.location = window.self.location;
+document.addEventListener('contextmenu', function(e) { try { var _r = localStorage.getItem('_portal_role'), _a = JSON.parse(localStorage.getItem('_portal_access')||'[]'); if (_r === 'admin' || (Array.isArray(_a) && _a.indexOf('Admin') !== -1)) return; } catch(_e) {} e.preventDefault(); });
+document.addEventListener('keydown', function(e) {
+    try { var _r = localStorage.getItem('_portal_role'), _a = JSON.parse(localStorage.getItem('_portal_access')||'[]'); if (_r === 'admin' || (Array.isArray(_a) && _a.indexOf('Admin') !== -1)) return; } catch(_e) {}
+    if (e.key === 'F12') { e.preventDefault(); return false; }
+    if (e.ctrlKey && e.shiftKey && ['I','J','C','K'].includes(e.key)) { e.preventDefault(); return false; }
+    if (e.ctrlKey && e.key === 'u') { e.preventDefault(); return false; }
+});
+
+// ── SECURITY: INTEGRITY CHECKSUM ─────────────────────────────────────────────
+const _SALT = 'scp_2026_integrity';
+function OgTpigTHKb(str) {
+    let h = 5381;
+    for (let i = 0; i < str.length; i++) h = ((h << 5) + h) ^ str.charCodeAt(i);
+    return (h >>> 0).toString(36);
+}
+function fnFbmOHnKY() {
+    try { localStorage.setItem('_ic', OgTpigTHKb((localStorage.getItem('approvedAccounts') || '[]') + _SALT)); } catch(e) {}
+}
+function aVjArnVgxw() {
+    // approvedAccounts no longer used (Supabase handles auth) — always pass
+    return true;
+}
+
+// ── SECURITY: SAFE STORAGE ────────────────────────────────────────────────────
+function xJRcoreogr(key, fallback) {
+    try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback; }
+    catch(e) { return fallback; }
+}
+// Throttle map: prevent rapid repeated writes
+var _ssThrottle = {};
+function OZkwPRQeNH(key, value) {
+    try {
+        const str = JSON.stringify(value);
+        // Global string length cap — block oversized values
+        if (str.length > 900000000) { console.warn('Portal: OZkwPRQeNH blocked — value too large for key:', key); return false; }
+        // Per-key string length caps
+        const KEY_LIMITS = { portalMessages: 900000000, portalFS: 900000000, approvedAccounts: 900000000, pendingAccounts: 900000000 };
+        if (KEY_LIMITS[key] && str.length > KEY_LIMITS[key]) { console.warn('Portal: OZkwPRQeNH blocked — key-specific limit exceeded:', key); return false; }
+        // Throttle: no more than 1 write per 150ms per key
+        const now = Date.now();
+        if (_ssThrottle[key] && now - _ssThrottle[key] < 150) return true; // silently skip
+        _ssThrottle[key] = now;
+        localStorage.setItem(key, str);
+        if (key === 'approvedAccounts') fnFbmOHnKY();
+        return true;
+    } catch(e) { return false; }
+}
+
+// ── SECURITY: SHA-256 PASSWORD HASHING ───────────────────────────────────────
+const _PW_SALT = 'scp_pw_2026';
+async function hashPassword(pw) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pw + _PW_SALT));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+// ── Current password scheme: PBKDF2, 100,000 rounds, SHA-256, unique random
+// salt per account ──────────────────────────────────────────────────────────
+// Replaces the old scheme above (single hardcoded salt shared by every
+// account + one fast SHA-256 round). That combination meant a single
+// precomputed table could crack common passwords across every account at
+// once, near-instantly, if the accounts table were ever read directly. A
+// slow, per-account-salted KDF doesn't fix data exposure by itself, but it
+// makes bulk-cracking computationally expensive instead of instant — and per-
+// account salts mean two people with the same password never produce the
+// same hash. Existing accounts are upgraded to this transparently the next
+// time they successfully log in (see verifyAccountPassword) — no forced
+// resets needed.
+async function hashPasswordV2(password, saltHex) {
+    const enc = new TextEncoder();
+    const salt = saltHex
+        ? Uint8Array.from(saltHex.match(/.{2}/g).map(b => parseInt(b, 16)))
+        : crypto.getRandomValues(new Uint8Array(16));
+    const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+        { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+        keyMaterial, 256
+    );
+    const hash = Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2,'0')).join('');
+    const saltOut = Array.from(salt).map(b => b.toString(16).padStart(2,'0')).join('');
+    return { hash, salt: saltOut };
+}
+
+function _normalizeTheme(theme) {
+    if (!theme) return null;
+    if (typeof theme === 'string') {
+        try { return JSON.parse(theme); } catch (e) { return null; }
+    }
+    return theme;
+}
+
+// verifyAccountPassword() was removed. It compared a hash computed in the
+// browser against one read from the accounts table, then PATCHed that table
+// to "upgrade" the stored hash. Both halves were exploitable: the hash was
+// readable by anyone with the publishable key, and the PATCH accepted any
+// account. Password verification happens only in api/login.js now.
+
+
+// ── SECURITY: RATE LIMITING (localStorage-backed, persists across tabs/sessions) ─
+// These are let so per-user lockout settings (saved in home.html) can override them
+let MAX_ATTEMPTS = 5, LOCKOUT_MS = 60000;
+function _rlKey() { return '_lr_' + (document.location.hostname || 'local'); }
+function getRateData() {
+    try { return JSON.parse(localStorage.getItem(_rlKey()) || '{"a":0,"u":0}'); } catch(e) { return {a:0,u:0}; }
+}
+function isLockedOut() { const r = getRateData(); return (r.u && Date.now() < r.u) ? r.u : false; }
+let _lockTimer = null;
+async function recordFailedAttempt() {
+    const r = getRateData();
+    r.a = (r.a || 0) + 1;
+    const _failUser = document.getElementById('auth-user').value.trim();
+    if (r.a >= MAX_ATTEMPTS) {
+        r.u = Date.now() + LOCKOUT_MS; r.a = 0;
+        localStorage.setItem(_rlKey(), JSON.stringify(r));
+        startLockoutTimer(r.u);
+        // Auto-log lockout violation + login history
+        if (_failUser) {
+            try { await sbReq('POST','violations',{username:_failUser,type:'LOCKOUT',detail:'Too many failed login attempts — account locked out',timestamp:Date.now()}); } catch(e){}
+            try { await sbReq('POST','login_history',{username:_failUser,event:'LOCKOUT',detail:'Locked out after '+MAX_ATTEMPTS+' failed attempts',timestamp:Date.now()}); } catch(e){}
+        }
+    } else {
+        localStorage.setItem(_rlKey(), JSON.stringify(r));
+        const left = MAX_ATTEMPTS - r.a;
+        showError('Incorrect credentials. ' + left + ' attempt' + (left !== 1 ? 's' : '') + ' remaining before lockout.');
+        // Log failed attempt
+        if (_failUser) {
+            try { await sbReq('POST','login_history',{username:_failUser,event:'FAIL',detail:'Incorrect credentials (attempt '+(r.a)+')',timestamp:Date.now()}); } catch(e){}
+        }
+    }
+}
+function clearAttempts() { localStorage.removeItem(_rlKey()); }
+function startLockoutTimer(until) {
+    const bar = document.getElementById('lockout-bar');
+    const btn = document.getElementById('auth-login-btn');
+    btn.disabled = true; bar.style.display = 'block';
+    if (_lockTimer) clearInterval(_lockTimer);
+    _lockTimer = setInterval(() => {
+        const left = Math.ceil((until - Date.now()) / 1000);
+        if (left <= 0) {
+            clearInterval(_lockTimer); _lockTimer = null;
+            btn.disabled = false; bar.style.display = 'none'; showError('');
+        } else {
+            bar.innerText = '⛔ TOO MANY FAILED ATTEMPTS — LOCKED FOR ' + left + 's';
+        }
+    }, 500);
+}
+
+// ── INPUT SANITIZATION ────────────────────────────────────────────────────────
+function sanitizeRaw(str) { return String(str).replace(/<[^>]*>/g, '').trim(); }
+
+// ── UI HELPERS ────────────────────────────────────────────────────────────────
+function showError(msg) { document.getElementById('auth-error').innerText = msg; }
+function showStatus(msg) { document.getElementById('auth-status').innerText = msg; }
+function clearMessages() { showError(''); showStatus(''); }
+function showInfo(title, msg) { document.getElementById('info-modal-title').innerText = title; document.getElementById('info-modal-body').innerText = msg; document.getElementById('info-modal-overlay').classList.add('open'); }
+function closeInfoModal() { document.getElementById('info-modal-overlay').classList.remove('open'); }
+document.getElementById('info-modal-overlay').addEventListener('click', function(e) { if (e.target === this) closeInfoModal(); });
+function togglePassword() {
+    const o = document.getElementById('eye-open'), c = document.getElementById('eye-closed'), p = document.getElementById('auth-pass');
+    o.style.display = o.style.display === 'none' ? '' : 'none';
+    c.style.display = c.style.display === 'none' ? '' : 'none';
+    p.type = p.type === 'password' ? 'text' : 'password';
+}
+function handleGradeChange() { document.getElementById('auth-teacher-code-wrap').style.display = document.getElementById('auth-grade').value === '__teacher__' ? 'block' : 'none'; }
+async function openForgotPassword() {
+    const to = 'PortalWebHelp@outlook.com';
+    const subj = encodeURIComponent('Password Reset Request');
+    const body = encodeURIComponent('Hi,\n\nI have forgotten my Portal password and would like it to be reset.\n\nMy username is: \n\nThank you.');
+    // Show inline modal — does NOT navigate away from page
+    const overlay = document.createElement('div');
+    overlay.id = 'recover-overlay';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:999;display:flex;justify-content:center;align-items:center;';
+    const box = document.createElement('div');
+    box.style.cssText = 'width:340px;border:2px solid var(--portal-green);background:var(--portal-bg,#000);box-shadow:0 0 16px var(--portal-green);padding:24px;font-family:Arial,sans-serif;';
+    box.innerHTML = '<div style="font-size:12px;letter-spacing:3px;color:var(--portal-green);margin-bottom:12px;">✉ RECOVER ACCOUNT</div>'
+        + '<div style="font-size:11px;color:#8a9;line-height:1.8;margin-bottom:16px;">Send an email to your portal admin:<br>'
+        + '<span style="color:var(--portal-green);letter-spacing:1px;">PortalWebHelp@outlook.com</span><br><br>'
+        + 'Include your <strong>username</strong> in the message.</div>'
+        + '<button id="r-email-reset" style="width:100%;padding:9px;background:var(--portal-green);color:#000;border:none;font-weight:bold;cursor:pointer;font-size:11px;letter-spacing:2px;margin-bottom:8px;">📧 RESET VIA EMAIL</button>'
+        + '<button id="r-sq" style="width:100%;padding:9px;background:transparent;border:1px solid var(--portal-green);color:var(--portal-green);cursor:pointer;font-size:10px;letter-spacing:1px;margin-bottom:8px;">🔐 RESET VIA SECURITY QUESTION</button>'
+        + '<button id="r-code" style="width:100%;padding:9px;background:transparent;border:1px solid #888;color:#888;cursor:pointer;font-size:10px;letter-spacing:1px;margin-bottom:8px;">🔑 USE ADMIN RESET CODE</button>'
+        + '<button id="r-call-admin" style="width:100%;padding:9px;background:transparent;border:1px solid #4af;color:#4af;cursor:pointer;font-size:10px;letter-spacing:1px;margin-bottom:8px;font-family:monospace;" title="Hover to check admin availability">📞 REQUEST ADMIN CALLBACK</button>'
+        + '<button id="r-mailto" style="width:100%;padding:9px;background:transparent;border:1px solid var(--portal-green);color:var(--portal-green);cursor:pointer;font-size:10px;letter-spacing:1px;margin-bottom:8px;">✉ OPEN EMAIL APP</button>'
+        + '<button id="r-web" style="width:100%;padding:9px;background:transparent;border:1px solid #888;color:#888;cursor:pointer;font-size:10px;letter-spacing:1px;margin-bottom:8px;">🌐 OPEN OUTLOOK WEB</button>'
+        + '<button id="r-close" style="width:100%;padding:7px;background:transparent;border:1px solid #333;color:#555;cursor:pointer;font-size:10px;">CANCEL</button>';
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    document.getElementById('r-mailto').onclick = function(){ window.location.href = 'mailto:'+to+'?subject='+subj+'&body='+body; };
+    document.getElementById('r-web').onclick = function(){ window.open('https://outlook.live.com/mail/0/deeplink/compose?to='+encodeURIComponent(to)+'&subject='+subj+'&body='+body,'_blank'); };
+    function closeRecover(){ var o=document.getElementById('recover-overlay'); if(o)document.body.removeChild(o); }
+    document.getElementById('r-close').onclick = closeRecover;
+    overlay.onclick = function(e){ if(e.target===overlay)closeRecover(); };
+
+    // ── Reset via email (new — the server emails a one-time code) ──────────────
+    document.getElementById('r-email-reset').onclick = function() {
+        closeRecover();
+        _showEmailResetModal();
+    };
+    // ── Reset via security question ───────────────────────────────────────────
+    document.getElementById('r-sq').onclick = async function() {
+        closeRecover();
+        _showSQPasswordReset();
+    };
+    // ── Reset via admin code ──────────────────────────────────────────────────
+    document.getElementById('r-code').onclick = function() {
+        closeRecover();
+        _showResetCodeModal();
+    };
+
+    // ── CALL ADMINISTRATOR BUTTON ─────────────────────────────────────────────
+    var callBtn = document.getElementById('r-call-admin');
+    if(callBtn){
+        callBtn.onmouseenter = async function(){
+            callBtn.title = 'Checking...';
+            try {
+
+                var _resp = await fetch('/api/admins-online', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: '{}'
+                });
+                var _data = await _resp.json();
+                // Returns first names and a count only. This used to fetch full
+                // account rows for every administrator, unauthenticated.
+                var admins = (_data && _data.admins) || [];
+                var online = admins;
+                if(online.length===0){
+                    callBtn.title = 'No administrators online right now';
+                    callBtn.style.opacity='0.5'; callBtn.style.cursor='not-allowed';
+                    callBtn._adminList = [];
+                } else {
+                    callBtn.title = online.length+' admin'+(online.length>1?'s':'')+' online';
+                    callBtn.style.opacity='1'; callBtn.style.cursor='pointer';
+                    callBtn._adminList = online;
+                }
+            } catch(e){ callBtn.title='Could not check admin status'; }
+        };
+        callBtn.onclick = async function(){
+            if(!callBtn._adminList || callBtn._adminList.length===0){
+                callBtn.title='No administrators online right now'; return;
+            }
+            // Previously this told the user to "log in and call from Messages"
+            // — which doesn't work, since if you're in this modal you can't
+            // log in. Instead: collect what an admin needs (username + a short
+            // note) right here, and send the request without requiring a
+            // session. It's logged to login_history (visible to admins in the
+            // admin panel) and, if server email is configured, also emailed to the
+            // chosen admin immediately.
+            var admins = callBtn._adminList;
+            var chosen = admins[Math.floor(Math.random()*admins.length)];
+            box.innerHTML = '<div style="font-size:12px;letter-spacing:3px;color:#4af;margin-bottom:12px;">📞 REQUEST ADMIN CALLBACK</div>'
+                + '<div style="font-size:11px;color:#8a9;line-height:1.8;margin-bottom:14px;">An online admin ('+chosen.username+') will be notified. Since you\'re not logged in, they\'ll need your username to find your account.</div>'
+                + '<div id="_acr_err" style="color:var(--portal-red,#ff3f3f);font-size:11px;min-height:14px;margin-bottom:4px;"></div>'
+                + '<input id="_acr_user" placeholder="YOUR USERNAME" maxlength="20" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--portal-bg,#000);border:1px solid var(--portal-green);color:var(--portal-green);font-size:13px;outline:none;font-family:Arial,sans-serif;margin-bottom:8px;"/>'
+                + '<textarea id="_acr_note" placeholder="Briefly describe the issue (optional)" maxlength="300" rows="3" style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--portal-bg,#000);border:1px solid #888;color:var(--portal-green);font-size:12px;outline:none;font-family:Arial,sans-serif;resize:none;margin-bottom:8px;"></textarea>'
+                + '<button id="_acr_send" style="width:100%;padding:9px;background:#4af;color:#000;border:none;font-weight:bold;cursor:pointer;font-size:11px;letter-spacing:2px;margin-bottom:8px;">▶ SEND REQUEST</button>'
+                + '<button id="_acr_cancel" style="width:100%;padding:7px;background:transparent;border:1px solid #333;color:#555;cursor:pointer;font-size:10px;">CANCEL</button>';
+            document.getElementById('_acr_cancel').onclick = closeRecover;
+            document.getElementById('_acr_user').focus();
+            document.getElementById('_acr_send').onclick = async function(){
+                var un = document.getElementById('_acr_user').value.trim();
+                var note = document.getElementById('_acr_note').value.trim();
+                var errEl = document.getElementById('_acr_err');
+                if(!un){ errEl.innerText = 'Enter your username so the admin can find your account.'; return; }
+                errEl.innerText = 'Sending...';
+                // Rate limit: checked against login_history itself (not just this
+                // browser's memory), so it holds even across reloads/devices.
+                try {
+                    var recentReqs = await sbReq('GET','login_history',null,'username=eq.' + encodeURIComponent(un)+'&event=eq.ADMIN_CALL_REQUEST&order=timestamp.desc&limit=1');
+                    if (recentReqs && recentReqs[0] && (Date.now() - recentReqs[0].timestamp) < 2*60*1000) {
+                        var waitSec = Math.ceil((2*60*1000 - (Date.now() - recentReqs[0].timestamp)) / 1000);
+                        errEl.innerText = 'Please wait ' + waitSec + 's before sending another request.';
+                        return;
+                    }
+                } catch (e) { /* don't block a legitimate request if the check itself fails */ }
+                try {
+                    // Always logged, regardless of whether email sends — this is
+                    // what makes the request actually visible to admins even if
+                    // email isn't configured on this deployment yet.
+                    await sbReq('POST','login_history',{
+                        username: un,
+                        event: 'ADMIN_CALL_REQUEST',
+                        detail: 'Requested admin callback from Forgot Password (no active session). Notified: '+chosen.username+(note?('. Note: '+note):''),
+                        timestamp: Date.now()
+                    });
+                    closeRecover();
+                    var msg = document.createElement('div');
+                    msg.style.cssText='position:fixed;bottom:20px;right:20px;background:#0d0f13;border:1px solid #4af;padding:14px 18px;font-family:monospace;font-size:11px;letter-spacing:1px;color:#4af;z-index:99999;max-width:280px;';
+                    msg.textContent = '✓ Request logged for '+chosen.username+' — they\'ll see it next time they check Login History.';
+                    document.body.appendChild(msg);
+                    setTimeout(function(){ if(msg.parentNode)msg.parentNode.removeChild(msg); },7000);
+                } catch(e){
+                    errEl.innerText = 'Could not send request. Try another option below.';
+                }
+            };
+        };
+    }
+}
+
+// ── REGISTER ──────────────────────────────────────────────────────────────────
+let regCurrentStep = 1;
+
+// ── CREATE ACCOUNT CHOOSER ────────────────────────────────────────────────────
+// Shown before the registration wizard opens — lets someone pick the normal
+// manual signup, or verify who they are via their school's Google account
+// first (pre-fills + locks Name/Email once that's done).
+let _gProfile = null; // { sub, name, email } once verified via Google, else null
+
+function showCreateChooser() {
+    clearMessages();
+    if (window._portalSignupsClosed) { showError('Account creation is currently closed.'); return; }
+    const overlay = document.createElement('div');
+    overlay.id = '_portal_createchooser_modal';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.9);z-index:9999;display:flex;justify-content:center;align-items:center;';
+    overlay.innerHTML = `
+        <div style="width:320px;border:2px solid var(--portal-green);background:var(--portal-bg,#000);box-shadow:0 0 12px var(--portal-green);padding:24px 26px;display:flex;flex-direction:column;gap:10px;font-family:Arial,sans-serif;">
+            <div style="font-size:13px;letter-spacing:3px;color:var(--portal-green);text-align:center;margin-bottom:4px;">CREATE ACCOUNT</div>
+            <div style="font-size:11px;color:#8a9;line-height:1.7;text-align:center;margin-bottom:8px;">How would you like to sign up?</div>
+            <button id="_cc-manual" style="width:100%;padding:11px;background:var(--portal-green);color:#000;border:none;font-weight:bold;cursor:pointer;font-size:12px;letter-spacing:2px;">+ CREATE ACCOUNT</button>
+            <button id="_cc-google" style="width:100%;padding:11px;background:#fff;border:1px solid #ddd;color:#3c4043;font-weight:bold;cursor:pointer;font-size:12px;letter-spacing:0.5px;display:flex;align-items:center;justify-content:center;gap:10px;">
+                <svg width="16" height="16" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.9 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l6-6C34.5 5.1 29.5 3 24 3 12.4 3 3 12.4 3 24s9.4 21 21 21 21-9.4 21-21c0-1.4-.1-2.7-.4-4.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.6 15.1 18.9 12 24 12c3.1 0 5.8 1.1 8 3l6-6C34.5 5.1 29.5 3 24 3 16.3 3 9.7 7.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 45c5.3 0 10.1-2 13.7-5.4l-6.3-5.3C29.4 35.9 26.8 37 24 37c-5.3 0-9.7-3.1-11.3-7.7l-6.5 5C9.6 40.5 16.3 45 24 45z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.2-4.2 5.6l6.3 5.3C40.5 36.4 43 30.7 43 24c0-1.4-.1-2.7-.4-4.5z"/></svg>
+                CREATE ACCOUNT VIA GOOGLE
+            </button>
+            <button id="_cc-cancel" style="width:100%;padding:7px;background:transparent;border:1px solid #333;color:#555;cursor:pointer;font-size:10px;margin-top:4px;">CANCEL</button>
+        </div>`;
+    document.body.appendChild(overlay);
+    overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+    document.getElementById('_cc-cancel').onclick = () => overlay.remove();
+    document.getElementById('_cc-manual').onclick = () => {
+        overlay.remove();
+        _clearGProfile();
+        authRegister();
+    };
+    document.getElementById('_cc-google').onclick = () => {
+        overlay.remove();
+        authRegisterGoogle();
+    };
+}
+
+// Clears any previously-verified Google identity and unlocks the Name/Email
+// fields — called whenever someone backs out to a manual signup, so a stale
+// verified profile can never silently attach to a different registration.
+function _clearGProfile() {
+    _gProfile = null;
+    const nameField = document.getElementById('auth-name');
+    const emailField = document.getElementById('auth-email');
+    if (nameField) { nameField.readOnly = false; nameField.value = ''; }
+    if (emailField) { emailField.readOnly = false; emailField.value = ''; }
+    const nameLbl = document.querySelector('label[for="auth-name"]');
+    const emailLbl = document.querySelector('label[for="auth-email"]');
+    if (nameLbl) nameLbl.innerText = 'YOUR NAME';
+    if (emailLbl) emailLbl.innerText = 'SCHOOL EMAIL';
+}
+
+let _gTokenClient = null;
+async function authRegisterGoogle() {
+    clearMessages();
+    const cfg = window.PORTAL_GIS;
+    const ready = typeof google !== 'undefined' && google.accounts && google.accounts.oauth2 && cfg && cfg.clientId;
+    if (!ready) {
+        showError('Google sign-in isn\'t set up on this server yet. Use "+ CREATE ACCOUNT" instead.');
+        return;
+    }
+    try {
+        showStatus('Opening Google sign-in...');
+        if (!_gTokenClient) {
+            _gTokenClient = google.accounts.oauth2.initTokenClient({
+                client_id: cfg.clientId,
+                scope: 'openid email profile',
+                callback: async (resp) => {
+                    if (!resp || resp.error || !resp.access_token) {
+                        showStatus('');
+                        showError('Google sign-in was cancelled or failed. You can still use "+ CREATE ACCOUNT" instead.');
+                        return;
+                    }
+                    try {
+                        const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                            headers: { Authorization: 'Bearer ' + resp.access_token }
+                        });
+                        const profile = await r.json();
+                        _gProfile = { sub: profile.sub, name: profile.name || '', email: profile.email || '' };
+
+                        authRegister(); // opens the normal wizard, step 1
+
+                        const nameField = document.getElementById('auth-name');
+                        const emailField = document.getElementById('auth-email');
+                        if (nameField) { nameField.value = _gProfile.name; nameField.readOnly = true; }
+                        if (emailField) { emailField.value = _gProfile.email; emailField.readOnly = true; }
+                        const nameLbl = document.querySelector('label[for="auth-name"]');
+                        const emailLbl = document.querySelector('label[for="auth-email"]');
+                        if (nameLbl) nameLbl.innerText = 'YOUR NAME ✓ VIA GOOGLE';
+                        if (emailLbl) emailLbl.innerText = 'SCHOOL EMAIL ✓ VIA GOOGLE';
+                        showStatus('');
+                    } catch (e) {
+                        console.error('Portal Google userinfo error:', e);
+                        showStatus('');
+                        showError('Could not retrieve your Google profile. Try again, or use "+ CREATE ACCOUNT" instead.');
+                    }
+                }
+            });
+        }
+        _gTokenClient.requestAccessToken();
+    } catch (e) {
+        showStatus('');
+        console.error('Portal GIS error:', e);
+        showError('Google sign-in failed: ' + (e && e.message ? e.message : 'unknown error') + '. You can still use "+ CREATE ACCOUNT" instead.');
+    }
+}
+
+function authRegister() {
+    clearMessages();
+    regCurrentStep = 1;
+    document.getElementById('auth-name-wrap').style.display = 'block';
+    document.getElementById('reg-progress').style.display = 'flex';
+    document.getElementById('reg-nav').style.display = 'flex';
+    document.getElementById('reg-step-2').style.display = 'none';
+    document.getElementById('reg-step-3').style.display = 'none';
+    document.getElementById('tnc-wrap').style.display = 'none';      // login-mode T&C hidden in register mode
+    document.getElementById('auth-login-btn').style.display = 'none';
+    document.getElementById('qr-login-column').style.display = 'none';
+    _qrLoginStop();
+    document.getElementById('auth-reg-btn').style.display = 'none';   // replaced by reg-nav's NEXT/SUBMIT button
+    document.getElementById('forgot-btn').style.display = 'none';
+    document.getElementById('auth-back-btn').style.display = 'block';
+    _updateRegStepUI();
+}
+
+function cancelRegister() {
+    clearMessages();
+    _clearGProfile();
+    regCurrentStep = 1;
+    ['auth-email-wrap','auth-grade-wrap','auth-name-wrap','auth-teacher-code-wrap','reg-step-2','reg-step-3'].forEach(id => document.getElementById(id).style.display = 'none');
+    // auth-user-wrap/auth-pass-wrap aren't in the hide-list above because they
+    // need the OPPOSITE treatment here — they're shared with login mode, and
+    // _updateRegStepUI() (the only other place that touches them) only runs
+    // while inside the register wizard, so cancelling out of step 2/3 (where
+    // it last set them to 'none') would otherwise leave them hidden forever.
+    document.getElementById('auth-user-wrap').style.display = 'block';
+    document.getElementById('auth-pass-wrap').style.display = 'block';
+    document.getElementById('reg-progress').style.display = 'none';
+    document.getElementById('reg-nav').style.display = 'none';
+    document.getElementById('tnc-wrap').style.display = 'block';
+    document.getElementById('auth-login-btn').style.display = 'block';
+    document.getElementById('auth-reg-btn').style.display = 'block';
+    document.getElementById('auth-reg-btn').innerText = '+ CREATE ACCOUNT';
+    document.getElementById('auth-reg-btn').onclick = showCreateChooser;
+    document.getElementById('forgot-btn').style.display = 'block';
+    document.getElementById('auth-back-btn').style.display = 'none';
+    ['auth-name','auth-email','auth-grade','auth-teacher-code'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('tnc-check-reg').checked = false;
+    document.getElementById('qr-login-column').style.display = '';
+    _qrLoginStart();
+}
+
+// Resolves the actual school value from the registration form — "My school
+// isn't here" stores a fixed label rather than free text, since an open
+// text field there is an easy spot for someone to type something
+// inappropriate. Admin can follow up separately to find out the real school.
+function _resolveSchoolVal() {
+    const sel = document.getElementById('auth-school').value;
+    if (sel === '__other__') return 'Not Listed';
+    return sel;
+}
+
+// Per-step validation — checked before allowing NEXT/SUBMIT, so a person
+// can't skip ahead with empty required fields.
+function _validateRegStep(step) {
+    if (step === 1) {
+        const name = document.getElementById('auth-name').value.trim();
+        const username = document.getElementById('auth-user').value.trim();
+        const password = document.getElementById('auth-pass').value.trim();
+        if (!name) { showError('Please enter your name.'); return false; }
+        if (!username) { showError('Please enter a username.'); return false; }
+        if (username.length < 3) { showError('Username must be at least 3 characters.'); return false; }
+        if (!password || password.length < 5) { showError('Password must be at least 5 characters.'); return false; }
+        return true;
+    }
+    if (step === 2) {
+        const gradeVal = document.getElementById('auth-grade').value;
+        const schoolVal = _resolveSchoolVal();
+        const isTeacher = gradeVal === '__teacher__';
+        const isRestricted = document.getElementById('auth-name').value.trim().toLowerCase() === 'restricted';
+        if (!isRestricted) {
+            if (!gradeVal) { showError('Please select your year group or role.'); return false; }
+            if (!isTeacher) {
+                const email = document.getElementById('auth-email').value.trim();
+                if (!email || !email.includes('@') || !email.includes('.')) { showError('Please enter a valid school email.'); return false; }
+            }
+            if (!schoolVal) { showError('Please select your school.'); return false; }
+        }
+        return true;
+    }
+    return true;
+}
+
+function _updateRegStepUI() {
+    document.querySelectorAll('.reg-dot').forEach(dot => {
+        const n = parseInt(dot.dataset.step);
+        dot.classList.toggle('active', n === regCurrentStep);
+        dot.classList.toggle('done', n < regCurrentStep);
+    });
+    document.getElementById('reg-step-2').style.display = regCurrentStep === 2 ? 'block' : 'none';
+    document.getElementById('reg-step-3').style.display = regCurrentStep === 3 ? 'block' : 'none';
+    // auth-email-wrap/auth-grade-wrap are reg-step-2's actual fields, but they're
+    // toggled separately from their parent (cancelRegister()/_resetForm() hide them
+    // and nothing else ever shows them again) — without this they'd stay hidden
+    // forever after the first cancel, even though reg-step-2 itself reopens fine.
+    document.getElementById('auth-email-wrap').style.display = regCurrentStep === 2 ? 'block' : 'none';
+    document.getElementById('auth-grade-wrap').style.display = regCurrentStep === 2 ? 'block' : 'none';
+    // Step 1 fields share IDs with login mode, so toggle their wraps directly
+    const step1Visible = regCurrentStep === 1;
+    document.getElementById('auth-name-wrap').style.display = step1Visible ? 'block' : 'none';
+    document.getElementById('auth-user-wrap').style.display = step1Visible ? 'block' : 'none';
+    document.getElementById('auth-pass-wrap').style.display = step1Visible ? 'block' : 'none';
+
+    const backBtn = document.getElementById('reg-step-back-btn');
+    const nextBtn = document.getElementById('reg-step-next-btn');
+    backBtn.style.visibility = regCurrentStep === 1 ? 'hidden' : 'visible';
+    nextBtn.innerText = regCurrentStep === 3 ? '▶ REGISTER' : 'NEXT ▶';
+    nextBtn.onclick = regCurrentStep === 3 ? sendRegistrationRequest : regStepNext;
+}
+
+function regStepNext() {
+    clearMessages();
+    if (!_validateRegStep(regCurrentStep)) return;
+    if (regCurrentStep < 3) { regCurrentStep++; _updateRegStepUI(); }
+}
+
+function regStepBack() {
+    clearMessages();
+    if (regCurrentStep > 1) { regCurrentStep--; _updateRegStepUI(); }
+}
+
+// ── DATA STORAGE LOCATION (registration only) ────────────────────────────────
+// portalLocalStore lives in its own file (assets/js/core/portal_local_store.js) specifically so
+// index.html can use it without pulling in all of assets/js/core/portal_core.js's other
+// boilerplate (devtools detection, idle timers, session checks that assume
+// an already-logged-in user) — none of that applies to the login page.
+let _chosenStorageFolderName = null;
+
+function _initStorageChoiceUI() {
+    const btn = document.getElementById('storage-folder-btn');
+    const note = document.getElementById('storage-fallback-note');
+    if (!window.portalLocalStore || !window.portalLocalStore.folderPickerSupported()) {
+        // Not supported in this browser (Firefox/Safari) — hide the button
+        // entirely rather than show something that will just fail, and
+        // explain that storage still works, just not as a visible folder.
+        if (btn) btn.style.display = 'none';
+        if (note) note.style.display = 'block';
+    }
+}
+
+async function handleChooseStorageFolder() {
+    const status = document.getElementById('storage-folder-status');
+    const label = document.getElementById('storage-folder-btn-label');
+    if (!window.portalLocalStore) return;
+    const username = document.getElementById('auth-user').value.trim() || ('pending_' + Date.now());
+    const picked = await window.portalLocalStore.chooseFolder(username);
+    if (picked) {
+        _chosenStorageFolderName = true;
+        label.textContent = '✓ FOLDER SELECTED';
+        status.textContent = 'Your portal data will be saved in the folder you chose.';
+        status.style.color = 'var(--portal-green-soft)';
+    } else {
+        status.textContent = 'No folder selected — your data will be stored in this browser instead.';
+        status.style.color = '#888';
+    }
+}
+
+// Hide "+ CREATE ACCOUNT" while an admin has account creation switched off.
+// (The server refuses the sign-up either way; this just keeps the button out of sight.)
+(function () {
+    try {
+        var st = document.createElement('style');
+        st.textContent = 'body.signups-closed #auth-reg-btn { display: none !important; }';
+        document.head.appendChild(st);
+        window.portalApi('/api/signup-status', {}).then(function (r) {
+            if (r && r.open === false) { window._portalSignupsClosed = true; document.body.classList.add('signups-closed'); }
+        });
+    } catch (e) {}
+})();
+
+_initStorageChoiceUI(); // was DOMContentLoaded-gated; this fragment loads after that event already fired on the shell page
+
+async function sendRegistrationRequest() {
+    clearMessages();
+    if (!_portalTurnstilePassed()) { showError('Please complete the verification above before registering.'); return; }
+    const name = sanitizeRaw(document.getElementById('auth-name').value);
+    const email = sanitizeRaw(document.getElementById('auth-email').value);
+    const username = sanitizeRaw(document.getElementById('auth-user').value);
+    const password = document.getElementById('auth-pass').value.trim();
+    const gradeVal = document.getElementById('auth-grade').value;
+    const schoolVal = _resolveSchoolVal();
+    const teacherCode = document.getElementById('auth-teacher-code').value.trim();
+    const isRestricted = name.toLowerCase() === 'restricted' || username.toLowerCase() === 'restricted';
+    const isTeacher = gradeVal === '__teacher__';
+
+    if (!document.getElementById('tnc-check-reg').checked) { showError('You must agree to the Terms & Conditions to register.'); return; }
+    if (!name || !username || !password) { showError('Please fill out all fields.'); return; }
+    if (!isRestricted && !isTeacher && (!email || !email.includes('@') || !email.includes('.'))) { showError('Please enter a valid school email.'); return; }
+    if (!gradeVal && !isRestricted) { showError('Please select your year group.'); return; }
+    if (!schoolVal && !isRestricted) { showError('Please select your school.'); return; }
+    if (password.length < 5) { showError('Minimum 5 characters required.'); return; }
+    if (username.length < 3) { showError('Username must be at least 3 characters.'); return; }
+    if (!/^[a-zA-Z0-9_!.]+$/.test(username)) { showError('Username: letters, numbers, _ ! . only.'); return; }
+
+    let role = 'student', initialGrade = null, gradeYear = null;
+    if (isTeacher) {
+        // The teacher code is checked by the server (/api/register), not here.
+        if (!teacherCode) { showError('Please enter the teacher code.'); return; }
+        role = 'teacher';
+    } else if (gradeVal) { initialGrade = parseInt(gradeVal); gradeYear = new Date().getFullYear(); }
+
+    // Username availability is checked by the server (/api/register answers 409 if the name
+    // is taken or already pending). The old browser-side checks needed a logged-in session,
+    // which a person signing up doesn't have, so they could wrongly report "already taken".
+    showStatus('Creating your request...');
+
+    let defaultAccess;
+    if (role === 'teacher') {
+        defaultAccess = ['Files','Console','Websites','Tutors','Messages','Lookup'];
+    } else {
+        defaultAccess = ['Files','Console','Websites','Tutors','Messages'];
+        // Year 9 and above get Hacks access
+        if (initialGrade && initialGrade >= 9) defaultAccess.push('Hacks');
+    }
+
+    // Registration is handled entirely by the server.
+    //
+    // This block used to hash the password in the browser with hashPasswordV2()
+    // and then write the account row itself. Three things were wrong with that:
+    // the client-computed hash WAS the credential (readable from the table, so
+    // directly replayable); the client supplied its own `access` array and role,
+    // so a crafted request could arrive already privileged; and the
+    // "needs approval?" setting was read and obeyed client-side, so skipping it
+    // just meant not running that branch.
+    //
+    // The server decides all of it: it hashes with scrypt, validates the role,
+    // computes the access list, and chooses the queue.
+    const regResult = await window.portalApi('/api/register', {
+        username, name,
+        email: (isRestricted || isTeacher) ? '' : email,
+        password,
+        role: isTeacher ? 'teacher' : 'student',
+        teacherCode: isTeacher ? teacherCode : undefined,
+        grade: initialGrade,
+        school: isRestricted ? '' : schoolVal,
+        turnstileToken: (window._portalTurnstileToken || null)
+    });
+
+    if (!regResult || !regResult.success) {
+        showError((regResult && regResult.error) || 'Registration could not be completed. Please try again.');
+        return;
+    }
+
+    if (regResult.pending) {
+        showPendingAccountModal();
+        _gProfile = null;
+        _msProfile = null;
+        return;
+    }
+
+    // Auto-add to system groups — create them if they don't exist yet
+    async function _ensureGroup(id, name, gtype) {
+        let g = (await dbGetAllGroups()).find(x => x.id === id);
+        if (!g) {
+            g = { id, name, members: [], created_by: 'PortalHelp', created: Date.now(), deleted: false, permanent: true, group_type: gtype };
+            await dbCreateGroup(g);
+        }
+        return g;
+    }
+    const _welcome = await _ensureGroup('permanent_welcome', 'Welcome', 'all');
+    if (!(_welcome.members||[]).map(x=>x.toLowerCase()).includes(username.toLowerCase())) {
+        await dbUpdateGroup('permanent_welcome', { members: [...(_welcome.members||[]), username] });
+    }
+    if (isTeacher) {
+        const _tg = await _ensureGroup('permanent_teachers', 'Teachers', 'teachers');
+        if (!(_tg.members||[]).map(x=>x.toLowerCase()).includes(username.toLowerCase())) {
+            await dbUpdateGroup('permanent_teachers', { members: [...(_tg.members||[]), username] });
+        }
+    } else {
+        const _sg = await _ensureGroup('permanent_students', 'Students', 'students');
+        if (!(_sg.members||[]).map(x=>x.toLowerCase()).includes(username.toLowerCase())) {
+            await dbUpdateGroup('permanent_students', { members: [...(_sg.members||[]), username] });
+        }
+    }
+
+    // Brief delay so form doesn't collapse before modal appears
+    setTimeout(() => showThemePicker(username), 100);
+    _gProfile = null;
+}
+
+function showThemePicker(username) {
+    // Remove any existing picker
+    const existing = document.getElementById('theme-picker-modal');
+    if (existing) existing.remove();
+
+    const THEMES = [
+        { name: 'Portal Green',   bg: '#000000', accent: '#3fbf3f' },
+        { name: 'Blood Red',   bg: '#000000', accent: '#cc2200' },
+        { name: 'Arctic Blue', bg: '#000814', accent: '#00aaff' },
+        { name: 'Gold',        bg: '#0a0800', accent: '#ffcc00' },
+        { name: 'Purple',      bg: '#050008', accent: '#aa44ff' },
+        { name: 'Cyan',        bg: '#000a0a', accent: '#00cccc' },
+        { name: 'Orange',      bg: '#080300', accent: '#ff7700' },
+        { name: 'White',       bg: '#000000', accent: '#e0e0e0' },
+    ];
+
+    const modal = document.createElement('div');
+    modal.id = 'theme-picker-modal';
+    modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;width:100vw;height:100vh;background:rgba(0,0,0,0.97);z-index:2147483647;display:flex;justify-content:center;align-items:center;';
+
+    const box = document.createElement('div');
+    box.style.cssText = 'border:2px solid var(--portal-green);background:#000;padding:28px 32px;width:340px;text-align:center;box-shadow:0 0 20px var(--portal-green);';
+
+    box.innerHTML = `
+        <div style="font-size:13px;letter-spacing:3px;color:var(--portal-green);margin-bottom:6px;">CHOOSE YOUR COLOUR</div>
+        <div style="font-size:10px;color:#555;letter-spacing:1px;margin-bottom:20px;">You can change this later in HOME settings</div>
+        <div id="theme-swatches" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:22px;"></div>
+        <button id="theme-confirm-btn" style="width:100%;padding:11px;background:var(--portal-green);color:#000;border:none;font-size:12px;font-weight:bold;letter-spacing:2px;cursor:pointer;">▶ CONFIRM &amp; LOGIN</button>
+    `;
+    modal.appendChild(box);
+    (document.body || document.documentElement).appendChild(modal);
+    // Force it to top of stacking context
+    modal.style.zIndex = '2147483647';
+
+    let chosen = { bg: '#000000', accent: '#3fbf3f' };
+
+    const swatchContainer = document.getElementById('theme-swatches');
+    THEMES.forEach((t, i) => {
+        const sw = document.createElement('div');
+        sw.style.cssText = `background:${t.bg};border:2px solid ${t.accent};height:44px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:9px;letter-spacing:1px;color:${t.accent};transition:0.15s;`;
+        sw.innerText = t.name.toUpperCase();
+        sw.title = t.name;
+        sw.onclick = () => {
+            chosen = t;
+            document.querySelectorAll('#theme-swatches div').forEach(s => s.style.boxShadow = '');
+            sw.style.boxShadow = `0 0 8px ${t.accent}`;
+            // Live preview
+            document.documentElement.style.setProperty('--portal-green', t.accent);
+            document.documentElement.style.setProperty('--portal-green-soft', t.accent);
+            document.documentElement.style.setProperty('--portal-bg', t.bg);
+            document.body.style.backgroundColor = t.bg;
+        };
+        if (i === 0) { sw.style.boxShadow = `0 0 8px ${t.accent}`; }
+        swatchContainer.appendChild(sw);
+    });
+
+    document.getElementById('theme-confirm-btn').onclick = async () => {
+        const theme = { bg: chosen.bg, accent: chosen.accent };
+        localStorage.setItem('portalThemeSetting', JSON.stringify(theme));
+        localStorage.setItem('portalLastTheme', JSON.stringify(theme));
+        modal.remove();
+        clearMessages();
+        showStatus('Welcome! Please log in with your new account.');
+        // Write initial files to the chosen folder now so they appear immediately
+        // after registration — confirms the folder is working before first login.
+        if (window.portalLocalStore && window.portalLocalStore.currentMode() === 'folder') {
+            try {
+                await window.portalLocalStore.set('portalTheme', theme);
+                await window.portalLocalStore.set('portalFiles', []);
+                await window.portalLocalStore.set('portalHacks', []);
+                await window.portalLocalStore.set('portalAiConversations', []);
+            } catch(e) {}
+        }
+        _resetForm();
+    };
+}
+
+function _resetForm() {
+    setTimeout(() => {
+        ['auth-name','auth-email','auth-user','auth-pass','auth-grade','auth-teacher-code'].forEach(id => document.getElementById(id).value = '');
+        ['auth-name-wrap','auth-email-wrap','auth-grade-wrap','auth-teacher-code-wrap','reg-step-2','reg-step-3'].forEach(id => document.getElementById(id).style.display = 'none');
+        // Same fix as cancelRegister() — these two are shared with login mode
+        // and need to come back, not stay hidden from whichever step we left.
+        document.getElementById('auth-user-wrap').style.display = 'block';
+        document.getElementById('auth-pass-wrap').style.display = 'block';
+        document.getElementById('reg-progress').style.display = 'none';
+        document.getElementById('reg-nav').style.display = 'none';
+        document.getElementById('tnc-check').checked = false;
+        document.getElementById('tnc-check-reg').checked = false;
+        document.getElementById('tnc-wrap').style.display = 'block';
+        regCurrentStep = 1;
+        document.getElementById('auth-login-btn').style.display = 'block';
+        document.getElementById('forgot-btn').style.display = 'block';
+        document.getElementById('auth-back-btn').style.display = 'none';
+        document.getElementById('auth-reg-btn').style.display = 'block';
+        document.getElementById('auth-reg-btn').innerText = '+ CREATE ACCOUNT';
+        document.getElementById('auth-reg-btn').onclick = showCreateChooser;
+        document.getElementById('qr-login-column').style.display = '';
+        _qrLoginStart();
+        document.getElementById('auth-status').innerText = '';
+    }, 800);
+}
+
+// ── LOGIN ─────────────────────────────────────────────────────────────────────
+function _establishSession(match) {
+    const uname = String(match.username || '');
+    const isSuperAdmin = match.is_superadmin === true;
+    // A superadmin is granted every area server-side regardless of the
+    // literal contents of the access column (see hasArea() in
+    // api/_lib/authz.js) — mirrored here so nav UI doesn't hide buttons for
+    // areas the server would actually allow. Previously this was triggered
+    // by username === 'restricted' instead of the real is_superadmin flag,
+    // so it broke the moment that account was renamed.
+    const access = isSuperAdmin
+        ? ['Files','Console','Websites','Tutors','Messages','Lookup','Admin']
+        : (match.access || []);
+    localStorage.setItem('_portal_access', JSON.stringify(access));
+    localStorage.setItem('_portal_role', match.role || 'student');
+    localStorage.setItem('_portal_superadmin', isSuperAdmin ? '1' : '0');
+    const token = crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b=>b.toString(16).padStart(2,'0')).join('');
+    sessionStorage.setItem('_portal_su', uname);
+    localStorage.setItem('_portal_su', uname);
+    localStorage.setItem('loggedInUser', uname);
+    try {
+        const _emptyHash = (function(d){var h=5381;for(var i=0;i<d.length;i++)h=((h<<5)+h)^d.charCodeAt(i);return(h>>>0).toString(36);})('[]');
+        localStorage.setItem('_ic', _emptyHash);
+        localStorage.removeItem('_hic');
+    } catch(e) {}
+    const theme = _normalizeTheme(match.theme);
+    if (theme && theme.accent) {
+        localStorage.setItem('portalThemeSetting', JSON.stringify(theme));
+        localStorage.setItem('portalLastTheme', JSON.stringify(theme));
+        const _hexRe = /^#[0-9a-fA-F]{6}$/;
+        if (_hexRe.test(theme.accent)) {
+            document.documentElement.style.setProperty('--portal-green', theme.accent);
+            document.documentElement.style.setProperty('--portal-green-soft', theme.accent);
+        }
+        if (_hexRe.test(theme.bg)) {
+            document.documentElement.style.setProperty('--portal-bg', theme.bg);
+            document.body.style.backgroundColor = theme.bg;
+        }
+    }
+    try {
+        if (match.lockout_threshold)   localStorage.setItem('_lrt_' + uname.toLowerCase(), String(match.lockout_threshold));
+        if (match.lockout_duration_ms) localStorage.setItem('_lrd_' + uname.toLowerCase(), String(match.lockout_duration_ms));
+    } catch(e) {}
+}
+
+// Shared pre-checks for EVERY login method (password, Face Login, Picture
+// Password) — account existence/deletion/suspension (with same-day
+// auto-lift, unchanged from before) and the admin-configured shutdown-day
+// block. Used to live only inline inside authLogin() — pulled out so Face
+// Login and Picture Password give the exact same behaviour instead of
+// silently skipping it, which would have been a real way around a
+// suspension. Returns the account row on success, or null after already
+// showing the right message.
+async function _preLoginChecks(username) {
+    const match = await dbGetAccount(username);
+
+    if (match && match._authRequired) {
+        // Expected on this page: there is no session yet, so the server
+        // correctly refused the authenticated lookup. Skip pre-login
+        // enrichment (theme, suspension-reason wording, shutdown-day check)
+        // and let /api/login be the authoritative check instead — it already
+        // covers no-such-account, suspended, locked-out and legacy-password
+        // cases with its own messages.
+        return {};
+    }
+    if (match && match._dbError) {
+        const hint = (typeof sbLastErrorHint === 'function') ? sbLastErrorHint() : '';
+        if (hint.toLowerCase().includes('failed to fetch') || hint.toLowerCase().includes('network')) {
+            showError('Cannot reach Supabase (Failed to fetch). Your project may be PAUSED — open supabase.com/dashboard and click Restore project. Or school Wi‑Fi is blocking supabase.co — try mobile data. Also open assets/js/config/supabase_config.js and paste fresh URL + anon key from Settings → API.');
+        } else {
+            showError('Cannot reach the database.' + (hint ? ' ' + hint : '') + ' Run SQL/00_run_all.sql in Supabase, then refresh.');
+        }
+        return null;
+    }
+    if (!match) { showError('No account found with that username. Register first (+ CREATE ACCOUNT), or ask an admin to add you.'); recordFailedAttempt(); return null; }
+    if (match.deleted) { showError('Your account has been deleted. Contact an admin.'); return null; }
+    if (match.suspended && match.suspend_until && match.suspend_until <= Date.now()) {
+        // "Allow back" date has passed — auto-lift rather than making them wait on an admin.
+        await dbUpdateAccount(username, { suspended: false, suspend_reason: '', suspend_until: null });
+        match.suspended = false;
+    }
+    if (match.suspended) {
+        const reasonPart = match.suspend_reason ? ' Reason: ' + match.suspend_reason + '.' : '';
+        const untilPart = match.suspend_until ? ' You can log in again after ' + new Date(match.suspend_until).toLocaleString('en-AU', {day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}) + '.' : '';
+        showError('⛔ Your account has been suspended.' + reasonPart + untilPart + ' Contact an admin for more information.');
+        return null;
+    }
+
+    // Website Shutdown — block non-admin logins on admin-configured days.
+    const _isAdminAccount = Array.isArray(match.access) && match.access.includes('Admin');
+    if (!_isAdminAccount) {
+        const shutdownRaw = await dbGetSetting('shutdown_days');
+        if (shutdownRaw) {
+            const shutdownDays = shutdownRaw.split(',').map(d => d.trim()).filter(d => d !== '');
+            const today = String(new Date().getDay());
+            if (shutdownDays.includes(today)) {
+                showError('The site is unavailable today due to a scheduled shutdown. Please try again tomorrow, or contact an admin.');
+                return null;
+            }
+        }
+    }
+    return match;
+}
+
+async function authLogin() {
+    clearMessages();
+    if (!_portalTurnstilePassed()) { showError('Please complete the verification above before logging in.'); return; }
+    try {
+    if (!document.getElementById('tnc-check').checked) {
+        showError('You must agree to the Terms & Conditions before logging in.');
+        return;
+    }
+    if (!window.crypto || !window.crypto.subtle) {
+        showError('Secure login needs HTTPS or localhost. Open the site from your Vercel/hosted URL (not as a downloaded file).');
+        return;
+    }
+    const lockUntil = isLockedOut();
+    if (lockUntil) { startLockoutTimer(lockUntil); return; }
+
+    const username = document.getElementById('auth-user').value.trim();
+    const password = document.getElementById('auth-pass').value.trim();
+    // Apply per-user lockout settings if this user has customised them (cached from last login)
+    const _cachedThresh = localStorage.getItem('_lrt_' + username.toLowerCase());
+    const _cachedDur    = localStorage.getItem('_lrd_' + username.toLowerCase());
+    if (_cachedThresh) MAX_ATTEMPTS = parseInt(_cachedThresh);
+    if (_cachedDur)    LOCKOUT_MS   = parseInt(_cachedDur);
+    if (!username || !password) { showError('Please enter your username and password.'); return; }
+    if (password.length < 5) { showError('Minimum 5 characters required.'); return; }
+
+    showStatus('Checking credentials...');
+    const match = await _preLoginChecks(username);
+    if (!match) return;
+
+    // Server-side login verification — the ONLY place a password hash is
+    // ever compared now. Previously this happened entirely in browser JS
+    // against a hash read straight from the accounts table via the public
+    // anon key, meaning anyone could read every account's hash directly with
+    // one API call and crack them offline, unrateelimited. Now the browser
+    // sends the plaintext password over HTTPS and gets back nothing but a
+    // fresh session token — never a hash, never a salt.
+    let loginResp;
+    try {
+        const r = await fetch('/api/login', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-Portal-CSRF': (window.portalReadCsrf ? window.portalReadCsrf() : '') },
+            body: JSON.stringify({ username, password, turnstileToken: (window._portalTurnstileToken || null) })
+        });
+        loginResp = await r.json();
+    } catch (e) {
+        showError('Could not reach the login server. Check your connection and try again.');
+        return;
+    }
+    if (!loginResp || !loginResp.success) {
+        await recordFailedAttempt();
+        showError((loginResp && loginResp.error) || 'Invalid username or password.');
+        return;
+    }
+    // Refresh match with the verified, current data the server just read —
+    // deliberately excludes password/password_salt, which the server never
+    // sends back.
+    Object.assign(match, loginResp.account);
+    // No token to store: the server set an HttpOnly session cookie that page
+    // scripts cannot read, which is what stops an injected script stealing it.
+    // A block here previously rewrote the Restricted account's access array from
+    // the browser. Any client could make that same write against any account,
+    // so it was a privilege-escalation primitive dressed as a self-heal.
+    // Access is managed server-side now.
+
+    clearAttempts();
+    _pendingMatch = match;
+
+    // The server decides whether more factors are needed and issues NO
+    // session until they are satisfied.
+    if (loginResp.mfaRequired) {
+        _pendingChallenge = loginResp.challenge;
+        if (loginResp.securityQuestion) _pendingMatch.security_question = loginResp.securityQuestion;
+        if (loginResp.securityQuestion2) _pendingMatch.security_question_2 = loginResp.securityQuestion2;
+        if (loginResp.emailMfa) { await _sendMFACode(!!loginResp.securityQuestionRequired); }
+        else { _showSQModal(); }
+        return;
+    }
+    await _postLoginCheck(match);
+    } catch (e) {
+        console.error('authLogin error:', e);
+        const msg = (e && e.message) ? String(e.message) : String(e);
+        if (msg.includes('network') || msg.includes('Failed to fetch')) {
+            showError('Cannot connect to Supabase (network blocked?). Check internet, disable ad-blockers for this site, or try another network.');
+        } else {
+            showError('Login error: ' + msg.slice(0, 120));
+        }
+    }
+}
+
+// ── QR LOGIN ──────────────────────────────────────────────────────────────
+// See api/qr-login.js and the qr_login_approve/qr_login_deny actions in
+// self-account-action.js for the server side. This code never decides who
+// gets logged in — it only ever creates an opaque token, displays it as a
+// QR code, and reports back whatever the server has already decided.
+let _qrLoginToken = null;
+let _qrLoginIntervalId = null;
+
+async function _qrLoginStart() {
+    _qrLoginStop(); // clear any previous polling before starting fresh
+    const statusEl = document.getElementById('qr-login-status');
+    const codeEl = document.getElementById('qr-login-code');
+    if (!codeEl || !statusEl) return; // login mode isn't the active view right now
+
+    statusEl.textContent = 'Generating code…';
+    let resp;
+    try {
+        const r = await fetch('/api/qr-login', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-Portal-CSRF': (window.portalReadCsrf ? window.portalReadCsrf() : '') },
+            body: JSON.stringify({ action: 'create' })
+        });
+        resp = await r.json();
+    } catch (e) {
+        statusEl.textContent = 'Could not reach the server.';
+        return;
+    }
+    if (!resp || !resp.success) {
+        statusEl.textContent = (resp && resp.error) || 'Could not generate a code.';
+        return;
+    }
+
+    _qrLoginToken = resp.token;
+    const approveUrl = window.location.origin + '/qr_approve.html?token=' + encodeURIComponent(resp.token);
+    codeEl.innerHTML = '';
+    new QRCode(codeEl, { text: approveUrl, width: 148, height: 148, colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+    statusEl.textContent = 'Waiting for scan…';
+    _qrLoginIntervalId = setInterval(_qrLoginPoll, 2500);
+}
+
+function _qrLoginStop() {
+    if (_qrLoginIntervalId) { clearInterval(_qrLoginIntervalId); _qrLoginIntervalId = null; }
+    _qrLoginToken = null;
+}
+
+async function _qrLoginPoll() {
+    const statusEl = document.getElementById('qr-login-status');
+    // Self-cleaning: if this fragment isn't in the document anymore (modal
+    // closed, or replaced by a fresh injection), stop polling even if
+    // whatever closed it forgot to call _qrLoginStop() explicitly.
+    if (!statusEl || !document.body.contains(statusEl)) { _qrLoginStop(); return; }
+    if (!_qrLoginToken) { _qrLoginStop(); return; }
+
+    let resp;
+    try {
+        const r = await fetch('/api/qr-login', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-Portal-CSRF': (window.portalReadCsrf ? window.portalReadCsrf() : '') },
+            body: JSON.stringify({ action: 'poll', token: _qrLoginToken })
+        });
+        resp = await r.json();
+    } catch (e) {
+        return; // transient network hiccup — just try again next tick
+    }
+    if (!resp || !resp.success || resp.status === 'pending') return;
+
+    if (resp.status === 'denied') {
+        _qrLoginStop();
+        statusEl.textContent = 'Login request denied. Generating a new code…';
+        setTimeout(_qrLoginStart, 2000);
+        return;
+    }
+
+    if (resp.status === 'approved') {
+        _qrLoginStop();
+        statusEl.textContent = 'Approved — logging in…';
+        const freshMatch = Object.assign({}, resp.account, { session_token: resp.sessionToken });
+        clearAttempts();
+        _pendingMatch = freshMatch;
+        await _postLoginCheck(freshMatch);
+        return;
+    }
+
+    // 'expired', or anything else unrecognized — just get a fresh code.
+    _qrLoginStop();
+    statusEl.textContent = 'Code expired. Generating a new one…';
+    setTimeout(_qrLoginStart, 500);
+}
+
+_qrLoginStart(); // this fragment always loads straight into login mode, so start immediately
+
+// ── OPTIONAL SECONDARY AUTH FACTORS ─────────────────────────────────────────
+
+let _pendingMatch  = null;   // account data held between factor steps
+let _pendingChallenge = null; // server-issued, proves the password step succeeded
+// _mfaCode is gone: the code is generated and checked by the server, never here.
+let _mfaExpiry     = 0;
+let _mfaAttempts   = 0;
+let _sqAttempts    = 0;
+let _mfaTimerInt   = null;
+const _FACTOR_MAX  = 5;      // max wrong attempts on a code or SQ answer
+
+// Entry point: called after password is verified. All factors are optional.
+async function _postLoginCheck(match) {
+    _pendingMatch = match;
+    const hasMFA = !!match.mfa_enabled && !!(String(match.mfa_email || match.email || '').includes('@'));
+    const hasSQ  = match.sq_enabled  && match.security_question && match.security_answer_hash;
+
+    // ── Simultaneous session warning (non-blocking) ───────────────────────────
+    if (match.session_token && match.last_login && Date.now() - match.last_login < 3 * 60 * 1000) {
+        // Another session logged in within the last 3 minutes
+        const _simBanner = document.createElement('div');
+        _simBanner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#1a1a00;color:#ffcc00;font-size:11px;letter-spacing:1px;padding:7px 14px;text-align:center;border-bottom:1px solid #ffcc00;font-family:Arial,sans-serif;';
+        _simBanner.innerHTML = '⚠ This account was also logged in from another location recently. <button onclick="this.parentNode.remove()" style="margin-left:10px;background:#ffcc00;color:#000;border:none;padding:2px 8px;cursor:pointer;font-size:10px;">OK</button>';
+        document.body.appendChild(_simBanner);
+        setTimeout(() => { if (_simBanner.parentNode) _simBanner.remove(); }, 8000);
+    }
+
+    // ── Remember this device: skip all factors if token is valid ─────────────
+    const _rdKey = '_portal_rd_' + match.username.toLowerCase();
+    const _rdExpiry = parseInt(localStorage.getItem(_rdKey) || '0');
+    if (_rdExpiry && Date.now() < _rdExpiry && (hasMFA || hasSQ)) {
+        await _completeLogin();
+        return;
+    }
+
+    if (hasMFA) {
+        await _sendMFACode(hasSQ);
+    } else if (hasSQ) {
+        _showSQModal();
+    } else {
+        await _completeLogin();
+    }
+}
+
+// ── EMAIL VERIFICATION CODE ───────────────────────────────────────────────────
+async function _sendMFACode(thenSQ) {
+    // The code was generated, stored and emailed by the server during
+    // /api/login. There is nothing to generate here — that is the point. This
+    // only shows the modal.
+    _mfaAttempts = 0;
+    _mfaExpiry = Date.now() + 10 * 60 * 1000;
+    _showMFAModal(thenSQ);
+}
+
+// Resending means asking the server for a new code, which means proving the
+// password again. Sending the person back to the sign-in form is the honest
+// way to do that: this page holds no credential it could replay.
+function _resendMFACode() {
+    const errEl = document.getElementById('_portal_mfa_err');
+    if (errEl) errEl.innerText = 'Please sign in again to receive a new code.';
+    setTimeout(function () {
+        const overlay = document.getElementById('_portal_mfa_modal');
+        if (overlay) overlay.remove();
+        if (typeof showLoginModal === 'function') showLoginModal();
+    }, 1500);
+}
+
+function _showMFAModal(emailTo, thenSQ, ejsReady) {
+    const existing = document.getElementById('_portal_mfa_modal');
+    if (existing) existing.remove();
+
+    let masked = '—';
+    try {
+        masked = emailTo
+            ? emailTo.replace(/^(.{1,2})(.*)(@.+)$/, (_, a, b, c) => a + b.replace(/./g, '*') + c)
+            : '—';
+    } catch (e) { masked = '—'; }
+
+    const overlay = document.createElement('div');
+    overlay.id = '_portal_mfa_modal';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.94);z-index:9999;display:flex;justify-content:center;align-items:center;';
+    overlay.innerHTML =
+        '<div style="width:320px;border:2px solid var(--portal-green);background:var(--portal-bg,#000);box-shadow:0 0 16px var(--portal-green);padding:24px 26px;display:flex;flex-direction:column;gap:12px;">' +
+            '<div style="font-size:13px;letter-spacing:3px;color:var(--portal-green);text-align:center;">🔐 VERIFY YOUR IDENTITY</div>' +
+            '<div style="font-size:11px;color:var(--portal-green-soft,#6fdc6f);letter-spacing:1px;text-align:center;line-height:1.7;">' +
+                (ejsReady
+                    ? 'A 6-digit code has been sent to<br><strong style="letter-spacing:2px;">' + masked + '</strong>'
+                    : 'Enter the 6-digit code we sent you.') +
+            '</div>' +
+            '<div id="_portal_mfa_lockout" style="display:none;background:#1a0000;border:1px solid var(--portal-red,#ff3f3f);color:var(--portal-red,#ff3f3f);font-size:10px;letter-spacing:1px;text-align:center;padding:7px;"></div>' +
+            '<div id="_portal_mfa_err" style="color:var(--portal-red,#ff3f3f);font-size:11px;min-height:15px;text-align:center;letter-spacing:1px;"></div>' +
+            '<input id="_portal_mfa_input" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" ' +
+                'style="width:100%;box-sizing:border-box;padding:12px 8px;background:var(--portal-bg,#000);border:1px solid var(--portal-green);color:var(--portal-green);font-size:22px;letter-spacing:8px;text-align:center;outline:none;font-family:monospace;" ' +
+                'oninput="this.value=this.value.replace(/[^0-9]/g,\'\').slice(0,6)" onkeydown="if(event.key===\'Enter\')_submitMFA()"/>' +
+            '<button onclick="_submitMFA()" style="padding:11px;background:var(--portal-green);color:#000;border:none;font-size:12px;font-weight:bold;letter-spacing:2px;cursor:pointer;">▶ VERIFY CODE</button>' +
+            '<button id="_portal_mfa_resend" onclick="_resendMFACode()" style="padding:8px;background:transparent;border:1px solid color-mix(in srgb,var(--portal-green) 35%,transparent);color:color-mix(in srgb,var(--portal-green) 55%,transparent);font-size:10px;letter-spacing:1px;cursor:pointer;">↺ RESEND CODE</button>' +
+            '<button onclick="_cancelFactor(\'_portal_mfa_modal\')" style="padding:7px;background:transparent;border:1px solid #333;color:#555;font-size:10px;letter-spacing:1px;cursor:pointer;">← BACK TO LOGIN</button>' +
+            '<div id="_portal_mfa_timer" style="font-size:9px;letter-spacing:1.5px;color:var(--portal-green);opacity:0.4;text-align:center;"></div>' +
+        '</div>';
+    document.body.appendChild(overlay);
+    document.getElementById('_portal_mfa_input').focus();
+    _startMFATimer();
+    overlay._thenSQ = thenSQ; // remember whether SQ follows
+}
+
+function _startMFATimer() {
+    if (_mfaTimerInt) clearInterval(_mfaTimerInt);
+    _mfaTimerInt = setInterval(() => {
+        const el = document.getElementById('_portal_mfa_timer');
+        if (!el) { clearInterval(_mfaTimerInt); return; }
+        const left = Math.max(0, Math.ceil((_mfaExpiry - Date.now()) / 1000));
+        if (left <= 0) {
+            clearInterval(_mfaTimerInt);
+            el.innerText = 'CODE EXPIRED — RESEND TO CONTINUE';
+            el.style.opacity = '1'; el.style.color = 'var(--portal-red,#ff3f3f)';
+            const inp = document.getElementById('_portal_mfa_input');
+            if (inp) inp.disabled = true;
+        } else {
+            const m = Math.floor(left / 60), s = left % 60;
+            el.innerText = 'CODE EXPIRES IN ' + m + ':' + String(s).padStart(2, '0');
+        }
+    }, 1000);
+}
+
+async function _submitMFA() {
+    const input  = document.getElementById('_portal_mfa_input');
+    const errEl  = document.getElementById('_portal_mfa_err');
+    const lockEl = document.getElementById('_portal_mfa_lockout');
+    const code   = input ? input.value.trim() : '';
+
+    if (!code) { if (errEl) errEl.innerText = 'Please enter the code from your email.'; return; }
+    if (errEl) errEl.innerText = 'Checking...';
+
+    // Checked on the server against a stored hash.
+    //
+    // This used to be `if (code !== _mfaCode)`, comparing against a code THIS
+    // PAGE generated with Math.random() moments earlier. Whoever was signing in
+    // already had the code — it was in a variable they could read — so the
+    // email never actually gated anything.
+    const resp = await window.portalApi('/api/verify-mfa', {
+        username: _pendingMatch.username,
+        challenge: _pendingChallenge,
+        code
+    });
+
+    if (!resp || !resp.success) {
+        _mfaAttempts++;
+        const left = _FACTOR_MAX - _mfaAttempts;
+        if (_mfaAttempts >= _FACTOR_MAX) {
+            if (lockEl) { lockEl.style.display = ''; lockEl.innerText = '⛔ TOO MANY INCORRECT CODES — START AGAIN'; }
+            if (input) input.disabled = true;
+            if (errEl) errEl.innerText = '';
+        } else if (errEl) {
+            errEl.innerText = (resp && resp.error ? resp.error : 'Incorrect code.') +
+                              ' ' + left + ' attempt' + (left !== 1 ? 's' : '') + ' remaining.';
+        }
+        return;
+    }
+
+    clearInterval(_mfaTimerInt);
+    const overlay = document.getElementById('_portal_mfa_modal');
+    if (overlay) overlay.remove();
+
+    // The server says whether a security question still stands between this
+    // login and a session. It issues no session until every factor is done, so
+    // this cannot be skipped by not calling the next step.
+    if (resp.securityQuestionRequired) {
+        _pendingChallenge = resp.challenge;
+        _pendingMatch.security_question = resp.securityQuestion;
+        _pendingMatch.security_question_2 = resp.securityQuestion2;
+        _showSQModal();
+        return;
+    }
+    if (resp.account) Object.assign(_pendingMatch, resp.account);
+    await _completeLogin();
+}
+
+// MFA/SQ completion paths
+
+// The old async _resendMFACode() lived here. It generated a fresh code with
+// Math.random(), wrote it into a page variable, and emailed it from the
+// browser — so the code was known to whoever requested it before the email
+// arrived. Resending now means signing in again (see above), because only
+// the server can issue a code and only after the password verifies.
+
+
+// ── SECURITY QUESTION ─────────────────────────────────────────────────────────
+function _showSQModal() {
+    const existing = document.getElementById('_portal_sq_modal');
+    if (existing) existing.remove();
+    const match = _pendingMatch;
+    const hasQ2 = match.security_question_2 && match.security_answer_hash_2;
+    const overlay = document.createElement('div');
+    overlay.id = '_portal_sq_modal';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.94);z-index:9999;display:flex;justify-content:center;align-items:center;';
+    overlay.innerHTML = `
+        <div style="width:340px;border:2px solid var(--portal-green);background:var(--portal-bg,#000);box-shadow:0 0 16px var(--portal-green);padding:24px 26px;display:flex;flex-direction:column;gap:12px;">
+            <div style="font-size:13px;letter-spacing:3px;color:var(--portal-green);text-align:center;">&#128272; SECURITY QUESTION${hasQ2 ? 'S' : ''}</div>
+            <div id="_portal_sq_err" style="color:var(--portal-red,#ff3f3f);font-size:11px;min-height:15px;text-align:center;letter-spacing:1px;"></div>
+            <div id="_portal_sq_lockout" style="display:none;background:#1a0000;border:1px solid var(--portal-red,#ff3f3f);color:var(--portal-red,#ff3f3f);font-size:10px;letter-spacing:1px;text-align:center;padding:7px;"></div>
+            <div style="font-size:12px;color:var(--portal-green-soft,#6fdc6f);letter-spacing:1px;line-height:1.7;">${_escapeHtml(match.security_question)}</div>
+            <input id="_portal_sq_input" type="password" placeholder="${hasQ2 ? 'Answer 1' : 'Your answer'}" maxlength="64" autocomplete="off"
+                style="width:100%;box-sizing:border-box;padding:11px 12px;background:var(--portal-bg,#000);border:1px solid var(--portal-green);color:var(--portal-green);font-size:13px;outline:none;font-family:Arial,sans-serif;"
+                onkeydown="if(event.key==='Enter')${hasQ2 ? "document.getElementById('_portal_sq_input2') && document.getElementById('_portal_sq_input2').focus()" : '_submitSQ()'}"/>
+            ${hasQ2 ? `
+            <div style="font-size:12px;color:var(--portal-green-soft,#6fdc6f);letter-spacing:1px;line-height:1.7;margin-top:2px;">${_escapeHtml(match.security_question_2)}</div>
+            <input id="_portal_sq_input2" type="password" placeholder="Answer 2" maxlength="64" autocomplete="off"
+                style="width:100%;box-sizing:border-box;padding:11px 12px;background:var(--portal-bg,#000);border:1px solid var(--portal-green);color:var(--portal-green);font-size:13px;outline:none;font-family:Arial,sans-serif;"
+                onkeydown="if(event.key==='Enter')_submitSQ()"/>
+            ` : ''}
+            <button onclick="_submitSQ()" style="padding:11px;background:var(--portal-green);color:#000;border:none;font-size:12px;font-weight:bold;letter-spacing:2px;cursor:pointer;">&#9658; VERIFY ANSWER${hasQ2 ? 'S' : ''}</button>
+            <button onclick="_cancelFactor('_portal_sq_modal')" style="padding:7px;background:transparent;border:1px solid #333;color:#555;font-size:10px;letter-spacing:1px;cursor:pointer;">&#8592; BACK TO LOGIN</button>
+        </div>`;
+    document.body.appendChild(overlay);
+    document.getElementById('_portal_sq_input').focus();
+}
+
+async function _submitSQ() {
+    const input   = document.getElementById('_portal_sq_input');
+    const input2  = document.getElementById('_portal_sq_input2');
+    const errEl   = document.getElementById('_portal_sq_err');
+    const lockEl  = document.getElementById('_portal_sq_lockout');
+    const answer  = input ? input.value : '';
+    const answer2 = input2 ? input2.value : '';
+    const hasQ2   = _pendingMatch.security_question_2 && _pendingMatch.security_answer_hash_2;
+
+    if (!answer.trim()) { if (errEl) errEl.innerText = 'Please enter your answer.'; return; }
+    if (hasQ2 && !answer2.trim()) { if (errEl) errEl.innerText = 'Please enter Answer 2.'; return; }
+
+    // Server-side verification — the ONLY place a security-answer hash is
+    // ever compared now, same reasoning as the password check at login.
+    let resp;
+    try {
+        const r = await fetch('/api/verify-security-answer', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-Portal-CSRF': (window.portalReadCsrf ? window.portalReadCsrf() : '') },
+            body: JSON.stringify({ username: _pendingMatch.username, answer, answer2,
+                                   challenge: _pendingChallenge,
+                                   turnstileToken: (window._portalTurnstileToken || null) })
+        });
+        resp = await r.json();
+    } catch (e) {
+        if (errEl) errEl.innerText = 'Could not reach the server. Check your connection and try again.';
+        return;
+    }
+
+    if (!resp || !resp.success) {
+        _sqAttempts++;
+        const left = _FACTOR_MAX - _sqAttempts;
+        if (_sqAttempts >= _FACTOR_MAX) {
+            if (lockEl) { lockEl.style.display = ''; lockEl.innerText = '⛔ TOO MANY INCORRECT ANSWERS — CONTACT AN ADMIN'; }
+            if (input) input.disabled = true;
+            if (input2) input2.disabled = true;
+            if (errEl) errEl.innerText = '';
+            if (_pendingMatch) { try { await sbReq('POST','login_history',{username:_pendingMatch.username,event:'SQ_FAIL',detail:'Too many incorrect security question answers',timestamp:Date.now()}); } catch(e){} }
+        } else {
+            if (errEl) errEl.innerText = (resp && resp.error ? resp.error : 'Incorrect answer.') + ' ' + left + ' attempt' + (left !== 1 ? 's' : '') + ' remaining.';
+        }
+        return;
+    }
+
+    _sqAttempts = 0;
+    const overlay = document.getElementById('_portal_sq_modal');
+    if (overlay) overlay.remove();
+    await _completeLogin();
+}
+
+// ── SHARED HELPERS ────────────────────────────────────────────────────────────
+async function _completeLogin() {
+    const match = _pendingMatch;
+    if (match) _establishSession(match);
+    if (match) {
+        try {
+            // ── Update session token (used for force-logout detection) ─────────
+            const newSessionToken = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b=>b.toString(16).padStart(2,'0')).join('');
+
+            // ── Update last_login + streak ─────────────────────────────────────
+            const today = new Date().toISOString().slice(0, 10);
+            const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+            let streak = 1;
+            if (match.last_login_date === today)         streak = match.login_streak || 1;
+            else if (match.last_login_date === yesterday) streak = (match.login_streak || 0) + 1;
+
+            // ── Set remember-device token if enabled ───────────────────────────
+            const rdDays = match.remember_device_days || 0;
+            if (rdDays > 0) {
+                const expiry = Date.now() + rdDays * 86400000;
+                localStorage.setItem('_portal_rd_' + match.username.toLowerCase(), String(expiry));
+            }
+
+            // ── Cache stay-logged-in setting ───────────────────────────────────
+            if (match.stay_logged_in) {
+                localStorage.setItem('_portal_sli_' + match.username.toLowerCase(), '1');
+            } else {
+                localStorage.removeItem('_portal_sli_' + match.username.toLowerCase());
+            }
+
+            // ── Save all updates to Supabase ───────────────────────────────────
+            await sbReq('PATCH','accounts',{
+                last_login: Date.now(),
+                last_login_date: today,
+                login_streak: streak,
+                session_token: newSessionToken
+            },'username=eq.' + encodeURIComponent(match.username));
+
+            // ── Log success to login history ───────────────────────────────────
+            await sbReq('POST','login_history',{
+                username: match.username,
+                event: 'SUCCESS',
+                detail: 'Login successful' + (rdDays > 0 ? ' (device remembered)' : ''),
+                timestamp: Date.now()
+            });
+        } catch(e) { /* non-critical — continue to portal */ }
+    }
+    // The "Terms updated" re-agree popup was removed: users already tick the Terms box on the login form.
+    await _afterTncCheck();
+}
+
+// ── POST-LOGIN GATES ──────────────────────────────────────────────────────────
+// Runs once T&C is confirmed up to date (either it already was, or the user
+// just re-agreed). Chains: "what's new" popup → missing-info reminder → home.
+// Each step is a single dismiss/click, same shape as the T&C re-agree step
+// above, so none of them can get permanently stuck on each other.
+async function _afterTncCheck() {
+    // The "What's New" popup was removed; updates are read under the UPDATES tab instead.
+    await _afterUpdateCheck();
+}
+
+async function _afterUpdateCheck() {
+    if (_pendingMatch && !_pendingMatch.created_by_admin && !_pendingMatch.missing_info_dismissed) {
+        const missingSchool = !_pendingMatch.school;
+        const missingEmail = !_pendingMatch.email;
+        if (missingSchool || missingEmail) {
+            showMissingInfoReminder(missingSchool, missingEmail);
+            return;
+        }
+    }
+    showStatus('Login successful');
+    window.location.replace('home.html');
+}
+
+function _cancelFactor(modalId) {
+    clearInterval(_mfaTimerInt);
+    _pendingChallenge = null; _pendingMatch = null; _mfaAttempts = 0; _sqAttempts = 0;
+    const overlay = document.getElementById(modalId);
+    if (overlay) overlay.remove();
+    // Clear pre-set session tokens so partial auth doesn't linger
+    localStorage.removeItem('loggedInUser');
+    localStorage.removeItem('_portal_st'); localStorage.removeItem('_portal_su');
+    sessionStorage.clear();
+    clearMessages();
+}
+
+function _escapeHtml(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── SQ PASSWORD RESET ────────────────────────────────────────────────────────
+function _showSQPasswordReset() {
+    const overlay = document.createElement('div');
+    overlay.id = '_portal_sqreset_modal';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.94);z-index:9999;display:flex;justify-content:center;align-items:center;';
+    overlay.innerHTML = `
+        <div style="width:340px;border:2px solid var(--portal-green);background:var(--portal-bg,#000);box-shadow:0 0 16px var(--portal-green);padding:24px 26px;display:flex;flex-direction:column;gap:12px;">
+            <div style="font-size:13px;letter-spacing:3px;color:var(--portal-green);text-align:center;">&#128272; RESET VIA SECURITY QUESTION</div>
+            <div id="_sqr_err" style="color:var(--portal-red,#ff3f3f);font-size:11px;min-height:14px;text-align:center;letter-spacing:1px;"></div>
+            <div style="display:flex;flex-direction:column;gap:8px;" id="_sqr_step1">
+                <input id="_sqr_user" placeholder="YOUR USERNAME" maxlength="20" autocomplete="off"
+                    style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--portal-bg,#000);border:1px solid var(--portal-green);color:var(--portal-green);font-size:13px;outline:none;font-family:Arial,sans-serif;"
+                    onkeydown="if(event.key==='Enter')_sqrLookup()"/>
+                <button onclick="_sqrLookup()" style="padding:10px;background:var(--portal-green);color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;">&#9658; FIND ACCOUNT</button>
+            </div>
+            <div style="display:none;flex-direction:column;gap:8px;" id="_sqr_step2">
+                <div id="_sqr_question" style="font-size:12px;color:var(--portal-green-soft,#6fdc6f);letter-spacing:1px;line-height:1.7;text-align:center;"></div>
+                <input id="_sqr_answer" type="password" placeholder="Your answer" maxlength="64" autocomplete="off"
+                    style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--portal-bg,#000);border:1px solid var(--portal-green);color:var(--portal-green);font-size:13px;outline:none;font-family:Arial,sans-serif;"
+                    onkeydown="if(event.key==='Enter')_sqrVerify()"/>
+                <button onclick="_sqrVerify()" style="padding:10px;background:var(--portal-green);color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;">&#9658; VERIFY ANSWER</button>
+            </div>
+            <div style="display:none;flex-direction:column;gap:8px;" id="_sqr_step3">
+                <input id="_sqr_newpass" type="password" placeholder="NEW PASSWORD (min 5 chars)" maxlength="64" autocomplete="new-password"
+                    style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--portal-bg,#000);border:1px solid var(--portal-green);color:var(--portal-green);font-size:13px;outline:none;font-family:Arial,sans-serif;"
+                    onkeydown="if(event.key==='Enter')_sqrSetPass()"/>
+                <input id="_sqr_confpass" type="password" placeholder="CONFIRM NEW PASSWORD" maxlength="64" autocomplete="new-password"
+                    style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--portal-bg,#000);border:1px solid var(--portal-green);color:var(--portal-green);font-size:13px;outline:none;font-family:Arial,sans-serif;"
+                    onkeydown="if(event.key==='Enter')_sqrSetPass()"/>
+                <button onclick="_sqrSetPass()" style="padding:10px;background:var(--portal-green);color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;">&#9658; SET NEW PASSWORD</button>
+            </div>
+            <button onclick="document.getElementById('_portal_sqreset_modal').remove()" style="padding:7px;background:transparent;border:1px solid #333;color:#555;font-size:10px;letter-spacing:1px;cursor:pointer;">&#8592; CANCEL</button>
+        </div>`;
+    document.body.appendChild(overlay);
+    document.getElementById('_sqr_user').focus();
+}
+let _sqrAccount = null;
+let _sqrAnswer = null, _sqrAnswer2 = null; // held only until the verified set-password call
+async function _sqrLookup() {
+    const un = document.getElementById('_sqr_user').value.trim();
+    const errEl = document.getElementById('_sqr_err');
+    if (!un) { errEl.innerText = 'Enter your username.'; return; }
+    errEl.innerText = 'Looking up...';
+    const acc = await dbGetAccount(un);
+    if (!acc) { errEl.innerText = 'No account found with that username.'; return; }
+    if (!acc.sq_enabled || !acc.security_question || !acc.security_answer_hash) {
+        errEl.innerText = 'This account does not have a security question set up. Contact an admin to reset your password.'; return;
+    }
+    _sqrAccount = acc;
+    errEl.innerText = '';
+    document.getElementById('_sqr_step1').style.display = 'none';
+    document.getElementById('_sqr_question').innerText = acc.security_question;
+    // Inject Q2 if account has it
+    if (acc.security_question_2 && acc.security_answer_hash_2) {
+        const _step2 = document.getElementById('_sqr_step2');
+        if (!document.getElementById('_sqr_q2_block')) {
+            const _q2 = document.createElement('div');
+            _q2.id = '_sqr_q2_block';
+            _q2.innerHTML = `<div style="font-size:12px;color:var(--portal-green-soft,#6fdc6f);letter-spacing:1px;line-height:1.7;">${portalEscape(acc.security_question_2).replace(/>/g,'&gt;')}</div>
+                <input id="_sqr_answer2" type="password" placeholder="Answer 2" maxlength="64" autocomplete="off"
+                    style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--portal-bg,#000);border:1px solid var(--portal-green);color:var(--portal-green);font-size:13px;outline:none;font-family:Arial,sans-serif;"
+                    onkeydown="if(event.key==='Enter')_sqrVerify()"/>`;
+            const _btn = _step2.querySelector('button');
+            if (_btn) _step2.insertBefore(_q2, _btn);
+            else _step2.appendChild(_q2);
+        }
+    }
+    document.getElementById('_sqr_step2').style.display = 'flex';
+    setTimeout(() => document.getElementById('_sqr_answer').focus(), 50);
+}
+async function _sqrVerify() {
+    const ans    = document.getElementById('_sqr_answer').value;
+    const ans2El = document.getElementById('_sqr_answer2');
+    const ans2   = ans2El ? ans2El.value : '';
+    const errEl  = document.getElementById('_sqr_err');
+    if (!ans.trim()) { errEl.innerText = 'Enter your answer.'; return; }
+    if (_sqrAccount.security_question_2 && _sqrAccount.security_answer_hash_2 && !ans2.trim()) {
+        errEl.innerText = 'Enter Answer 2.'; return;
+    }
+    // Held client-side only until the new-password step below, at which
+    // point they're sent together to the server in one verified request —
+    // never compared against a hash in the browser.
+    _sqrAnswer = ans; _sqrAnswer2 = ans2;
+
+    errEl.innerText = '';
+    document.getElementById('_sqr_step2').style.display = 'none';
+    document.getElementById('_sqr_step3').style.display = 'flex';
+    setTimeout(() => document.getElementById('_sqr_newpass').focus(), 50);
+}
+async function _sqrSetPass() {
+    const np = document.getElementById('_sqr_newpass').value;
+    const cp = document.getElementById('_sqr_confpass').value;
+    const errEl = document.getElementById('_sqr_err');
+    if (!np || np.length < 5) { errEl.innerText = 'Password must be at least 5 characters.'; return; }
+    if (np !== cp) { errEl.innerText = 'Passwords do not match.'; return; }
+
+    // Server verifies the answer(s) AND sets the new password in one
+    // request — the answer hash and the new password hash are both only
+    // ever handled server-side now.
+    let resp;
+    try {
+        const r = await fetch('/api/verify-security-answer', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-Portal-CSRF': (window.portalReadCsrf ? window.portalReadCsrf() : '') },
+            body: JSON.stringify({ username: _sqrAccount.username, answer: _sqrAnswer, answer2: _sqrAnswer2, newPassword: np })
+        });
+        resp = await r.json();
+    } catch (e) {
+        errEl.innerText = 'Could not reach the server. Check your connection and try again.';
+        return;
+    }
+    if (!resp || !resp.success) {
+        errEl.innerText = (resp && resp.error) || 'Incorrect answer.';
+        return;
+    }
+
+    const ov = document.getElementById('_portal_sqreset_modal');
+    if (ov) ov.remove();
+    showStatus('✓ Password updated. You can now log in.');
+    _sqrAccount = null; _sqrAnswer = null; _sqrAnswer2 = null;
+}
+
+// ── ADMIN RESET CODE ──────────────────────────────────────────────────────────
+function _showResetCodeModal() {
+    const overlay = document.createElement('div');
+    overlay.id = '_portal_resetcode_modal';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.94);z-index:9999;display:flex;justify-content:center;align-items:center;';
+    overlay.innerHTML = `
+        <div style="width:340px;border:2px solid #888;background:var(--portal-bg,#000);box-shadow:0 0 12px #555;padding:24px 26px;display:flex;flex-direction:column;gap:12px;">
+            <div style="font-size:13px;letter-spacing:3px;color:var(--portal-green);text-align:center;">&#128273; USE RESET CODE</div>
+            <div style="font-size:11px;color:var(--portal-green-soft,#6fdc6f);letter-spacing:1px;text-align:center;line-height:1.7;">Contact your administrator to get a one-time reset code.</div>
+            <div id="_rc_err" style="color:var(--portal-red,#ff3f3f);font-size:11px;min-height:14px;text-align:center;letter-spacing:1px;"></div>
+            <input id="_rc_user" placeholder="YOUR USERNAME" maxlength="20" autocomplete="off"
+                style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--portal-bg,#000);border:1px solid var(--portal-green);color:var(--portal-green);font-size:13px;outline:none;font-family:Arial,sans-serif;"/>
+            <input id="_rc_code" placeholder="RESET CODE (e.g. ABC12345)" maxlength="12" autocomplete="off"
+                style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--portal-bg,#000);border:1px solid #888;color:var(--portal-green);font-size:16px;outline:none;font-family:monospace;letter-spacing:4px;text-transform:uppercase;"
+                oninput="this.value=this.value.toUpperCase()"/>
+            <div id="_rc_newpass_wrap" style="display:none;flex-direction:column;gap:8px;">
+                <input id="_rc_newpass" type="password" placeholder="NEW PASSWORD" maxlength="64" autocomplete="new-password"
+                    style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--portal-bg,#000);border:1px solid var(--portal-green);color:var(--portal-green);font-size:13px;outline:none;font-family:Arial,sans-serif;"/>
+                <input id="_rc_confpass" type="password" placeholder="CONFIRM PASSWORD" maxlength="64" autocomplete="new-password"
+                    style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--portal-bg,#000);border:1px solid var(--portal-green);color:var(--portal-green);font-size:13px;outline:none;font-family:Arial,sans-serif;"/>
+                <button onclick="_rcSetPass()" style="padding:10px;background:var(--portal-green);color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;">&#9658; SET NEW PASSWORD</button>
+            </div>
+            <button id="_rc_verify_btn" onclick="_rcVerify()" style="padding:10px;background:var(--portal-green);color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;">&#9658; VERIFY CODE</button>
+            <button onclick="document.getElementById('_portal_resetcode_modal').remove()" style="padding:7px;background:transparent;border:1px solid #333;color:#555;font-size:10px;letter-spacing:1px;cursor:pointer;">&#8592; CANCEL</button>
+        </div>`;
+    document.body.appendChild(overlay);
+    document.getElementById('_rc_user').focus();
+}
+let _rcVerifiedUser = null;
+let _rcVerifiedCode = null;
+async function _rcVerify() {
+    const un = document.getElementById('_rc_user').value.trim();
+    const code = document.getElementById('_rc_code').value.trim().toUpperCase();
+    const errEl = document.getElementById('_rc_err');
+    if (!un || !code) { errEl.innerText = 'Enter your username and reset code.'; return; }
+    errEl.innerText = 'Verifying...';
+
+    // The code is checked on the server against a stored hash. This used to
+    // read the whole reset_codes table with the public key and compare in
+    // JavaScript — so every outstanding code for every account was simply
+    // readable, and the comparison could be skipped entirely.
+    const res = await window.portalApi('/api/password-reset', {
+        username: un, code, source: 'admin',
+        turnstileToken: (window._portalTurnstileToken || null)
+    });
+    if (!res || !res.success) { errEl.innerText = (res && res.error) || 'Invalid or expired reset code.'; return; }
+
+    _rcVerifiedUser = un;
+    _rcVerifiedCode = code;
+    errEl.innerText = '';
+    document.getElementById('_rc_verify_btn').style.display = 'none';
+    document.getElementById('_rc_user').disabled = true;
+    document.getElementById('_rc_code').disabled = true;
+    document.getElementById('_rc_newpass_wrap').style.display = 'flex';
+    setTimeout(() => document.getElementById('_rc_newpass').focus(), 50);
+}
+async function _rcSetPass() {
+    const np = document.getElementById('_rc_newpass').value;
+    const cp = document.getElementById('_rc_confpass').value;
+    const errEl = document.getElementById('_rc_err');
+    if (np !== cp) { errEl.innerText = 'Passwords do not match.'; return; }
+
+    // The password is hashed on the SERVER. Hashing it here and PATCHing the
+    // accounts table made the hash itself the credential — replayable by anyone
+    // who could read the table — and the PATCH accepted any username, so it was
+    // a one-request takeover of any account.
+    errEl.innerText = 'Updating...';
+    const res = await window.portalApi('/api/password-reset', {
+        username: _rcVerifiedUser, code: _rcVerifiedCode, source: 'admin',
+        newPassword: np,
+        turnstileToken: (window._portalTurnstileToken || null)
+    });
+    if (!res || !res.success) { errEl.innerText = (res && res.error) || 'Could not update the password.'; return; }
+    const ov = document.getElementById('_portal_resetcode_modal');
+    if (ov) ov.remove();
+    showStatus('✓ Password updated. You can now log in.');
+    _rcVerifiedUser = null; _rcVerifiedCode = null;
+}
+
+// ── RESET VIA EMAIL (self-service — the server emails a one-time code) ───────
+// Uses the `verification_codes` table (separate from admin-generated
+// `reset_codes`, so a self-service email code can never be confused with, or
+// accidentally reused as, an admin-issued one) and the same server-side
+// email sender used for MFA login codes.
+function _showEmailResetModal() {
+    const overlay = document.createElement('div');
+    overlay.id = '_portal_emailreset_modal';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.94);z-index:9999;display:flex;justify-content:center;align-items:center;';
+    overlay.innerHTML = `
+        <div style="width:340px;border:2px solid var(--portal-green);background:var(--portal-bg,#000);box-shadow:0 0 12px var(--portal-green);padding:24px 26px;display:flex;flex-direction:column;gap:12px;">
+            <div style="font-size:13px;letter-spacing:3px;color:var(--portal-green);text-align:center;">&#128231; RESET VIA EMAIL</div>
+            <div id="_er_step1" style="display:flex;flex-direction:column;gap:10px;">
+                <div style="font-size:11px;color:var(--portal-green-soft,#6fdc6f);letter-spacing:1px;text-align:center;line-height:1.7;">Enter your username — a one-time code will be emailed to the address on your account.</div>
+                <div id="_er_err" style="color:var(--portal-red,#ff3f3f);font-size:11px;min-height:14px;text-align:center;letter-spacing:1px;"></div>
+                <input id="_er_user" placeholder="YOUR USERNAME" maxlength="20" autocomplete="off"
+                    style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--portal-bg,#000);border:1px solid var(--portal-green);color:var(--portal-green);font-size:13px;outline:none;font-family:Arial,sans-serif;"
+                    onkeydown="if(event.key==='Enter')_erSendCode()"/>
+                <button id="_er_send_btn" onclick="_erSendCode()" style="padding:10px;background:var(--portal-green);color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;">&#9658; SEND CODE</button>
+            </div>
+            <div id="_er_step2" style="display:none;flex-direction:column;gap:10px;">
+                <div style="font-size:11px;color:var(--portal-green-soft,#6fdc6f);letter-spacing:1px;text-align:center;line-height:1.7;">Code sent to <span id="_er_masked_email"></span>. Enter it below.</div>
+                <input id="_er_code" placeholder="6-DIGIT CODE" maxlength="6" autocomplete="off"
+                    style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--portal-bg,#000);border:1px solid #888;color:var(--portal-green);font-size:18px;outline:none;font-family:monospace;letter-spacing:6px;text-align:center;"
+                    oninput="this.value=this.value.replace(/[^0-9]/g,'')"/>
+                <button id="_er_verify_btn" onclick="_erVerifyCode()" style="padding:10px;background:var(--portal-green);color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;">&#9658; VERIFY CODE</button>
+                <button onclick="_erResend()" style="padding:7px;background:transparent;border:none;color:#888;font-size:10px;letter-spacing:1px;cursor:pointer;text-decoration:underline;">Didn't get it? Resend</button>
+            </div>
+            <div id="_er_step3" style="display:none;flex-direction:column;gap:10px;">
+                <div style="font-size:11px;color:var(--portal-green-soft,#6fdc6f);letter-spacing:1px;text-align:center;">Code verified. Choose a new password.</div>
+                <input id="_er_newpass" type="password" placeholder="NEW PASSWORD" maxlength="64" autocomplete="new-password"
+                    style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--portal-bg,#000);border:1px solid var(--portal-green);color:var(--portal-green);font-size:13px;outline:none;font-family:Arial,sans-serif;"/>
+                <input id="_er_confpass" type="password" placeholder="CONFIRM PASSWORD" maxlength="64" autocomplete="new-password"
+                    style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--portal-bg,#000);border:1px solid var(--portal-green);color:var(--portal-green);font-size:13px;outline:none;font-family:Arial,sans-serif;"/>
+                <button onclick="_erSetPass()" style="padding:10px;background:var(--portal-green);color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;">&#9658; SET NEW PASSWORD</button>
+            </div>
+            <button onclick="document.getElementById('_portal_emailreset_modal').remove()" style="padding:7px;background:transparent;border:1px solid #333;color:#555;font-size:10px;letter-spacing:1px;cursor:pointer;">&#8592; CANCEL</button>
+        </div>`;
+    document.body.appendChild(overlay);
+    document.getElementById('_er_user').focus();
+}
+let _erUsername = null;
+let _erCode = null;   // the code the USER typed, not one this page generated
+function _maskEmail(e) {
+    const parts = String(e||'').split('@');
+    if (parts.length !== 2) return '(hidden)';
+    const name = parts[0];
+    const shown = name.length <= 2 ? name[0]+'*' : name.slice(0,2) + '*'.repeat(Math.max(1,name.length-2));
+    return shown + '@' + parts[1];
+}
+async function _erSendCode() {
+    const un = document.getElementById('_er_user').value.trim();
+    const errEl = document.getElementById('_er_err');
+    if (!un) { errEl.innerText = 'Enter your username.'; return; }
+    errEl.innerText = 'Sending code...';
+
+    // The code is generated, stored (hashed) and emailed by the server.
+    //
+    // Previously ALL of that happened here: the browser generated the six-digit
+    // code with Math.random(), kept it in _erCode, wrote it to the database in
+    // plaintext, emailed it, and then compared the typed value against its own
+    // variable. So whoever asked for the code already had it — reading _erCode
+    // from the console, or just reading the response, skipped the email
+    // entirely. Any account with an email address on file could be taken over
+    // by anyone who knew the username.
+    const res = await window.portalApi('/api/password-reset', {
+        mode: 'request', username: un,
+        turnstileToken: (window._portalTurnstileToken || null)
+    });
+    if (!res || !res.success) {
+        errEl.innerText = (res && res.error) || 'Could not send a code right now. Try another option.';
+        return;
+    }
+
+    _erUsername = un;
+    errEl.innerText = '';
+    // The server answers identically whether or not the account exists, so this
+    // no longer confirms which usernames are real. There is no address to show
+    // for the same reason.
+    const maskEl = document.getElementById('_er_masked_email');
+    if (maskEl) maskEl.innerText = 'the address on file';
+    document.getElementById('_er_step1').style.display = 'none';
+    document.getElementById('_er_step2').style.display = 'flex';
+    setTimeout(() => document.getElementById('_er_code').focus(), 50);
+}
+
+async function _erResend() {
+    if (!_erUsername) return;
+    document.getElementById('_er_user').value = _erUsername;
+    document.getElementById('_er_step2').style.display = 'none';
+    document.getElementById('_er_step1').style.display = 'flex';
+    await _erSendCode();
+}
+
+async function _erVerifyCode() {
+    const code = document.getElementById('_er_code').value.trim();
+    const errEl = document.getElementById('_er_err');
+    if (!code) { errEl.innerText = 'Enter the code from your email.'; return; }
+    errEl.innerText = 'Checking...';
+
+    // Checked against a stored hash on the server, under a rate limit and the
+    // account lockout ladder. The old version compared it to a variable in this
+    // page, which is not a check at all.
+    const res = await window.portalApi('/api/password-reset', {
+        username: _erUsername, code, source: 'email',
+        turnstileToken: (window._portalTurnstileToken || null)
+    });
+    if (!res || !res.success) { errEl.innerText = (res && res.error) || 'Incorrect or expired code.'; return; }
+
+    _erCode = code;
+    errEl.innerText = '';
+    document.getElementById('_er_step2').style.display = 'none';
+    document.getElementById('_er_step3').style.display = 'flex';
+    setTimeout(() => document.getElementById('_er_newpass').focus(), 50);
+}
+
+async function _erSetPass() {
+    const np = document.getElementById('_er_newpass').value;
+    const cp = document.getElementById('_er_confpass').value;
+    const errEl = document.getElementById('_er_err');
+    if (np !== cp) { errEl.innerText = 'Passwords do not match.'; return; }
+    errEl.innerText = 'Updating...';
+
+    // Hashed server-side, and the code is consumed in the same request so it
+    // cannot be replayed.
+    const res = await window.portalApi('/api/password-reset', {
+        username: _erUsername, code: _erCode, source: 'email', newPassword: np,
+        turnstileToken: (window._portalTurnstileToken || null)
+    });
+    if (!res || !res.success) { errEl.innerText = (res && res.error) || 'Could not update the password.'; return; }
+
+    const ov = document.getElementById('_portal_emailreset_modal');
+    if (ov) ov.remove();
+    showStatus('✓ Password updated. You can now log in.');
+    _erUsername = null; _erCode = null;
+}
+
+// ── SEED RESTRICTED & INIT ────────────────────────────────────────────────────
+(async function() {
+    if (window.DB) await DB._initPromise;
+    sessionStorage.removeItem('_tamper');
+
+    // If already logged in with a valid session token, go straight to portal
+    // But don't redirect if the user is actively reading the T&C modal
+    const loggedIn = localStorage.getItem('loggedInUser');
+    const hasToken = !!localStorage.getItem('loggedInUser'); // cookie is HttpOnly; this is a display hint only
+    if (loggedIn && hasToken) {
+        // Small delay so T&C modal can open first if user clicked it
+        setTimeout(() => {
+            const tncOpen = document.getElementById('tnc-modal') && 
+                            document.getElementById('tnc-modal').style.display === 'flex';
+            if (!tncOpen) window.location.replace('home.html');
+        }, 200);
+        return;
+    }
+
+    aVjArnVgxw();
+
+    // ── T&C VERSION — check against Supabase (admin can update via admin.html) ──
+    // TNC_VERSION is the local fallback; Supabase tnc_version overrides it
+    let _effectiveTncVersion = TNC_VERSION;
+    try {
+        const _dbTncVer = await dbGetSetting('tnc_version');
+        if (_dbTncVer) _effectiveTncVersion = _dbTncVer;
+    } catch(e) {}
+    window._effectiveTncVersion = _effectiveTncVersion; // make accessible to confirmReagree
+
+    // Resume lockout if needed
+    const lockUntil = isLockedOut();
+    if (lockUntil) startLockoutTimer(lockUntil);
+
+    // Pre-flight: can this browser reach Supabase?
+    (async function() {
+        const el = document.getElementById('db-status');
+        if (!el || typeof portalTestSupabaseConnection !== 'function') return;
+        const r = await portalTestSupabaseConnection();
+        if (r.ok) {
+            el.style.color = 'var(--portal-green-soft)';
+            el.innerText = '✓ Database reachable (' + r.ms + 'ms)';
+        } else if (r.error && r.error.toLowerCase().includes('fetch')) {
+            el.style.color = 'var(--portal-red)';
+            el.innerHTML = '✗ Cannot reach Supabase — <strong>restore project</strong> at supabase.com/dashboard (if paused), or try another network. Update <code style="font-size:9px">Website/supabase_config.js</code> with keys from Settings → API.';
+        } else {
+            el.style.color = 'var(--portal-red)';
+            el.innerText = '✗ Database error (HTTP ' + r.status + '). Run SQL/00_run_all.sql in Supabase SQL Editor.';
+        }
+    })();
+})();
+</script>
+
+<!-- T&C MODAL -->
+<div class="modal-overlay" id="tnc-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.96);z-index:2000001;justify-content:center;align-items:center;overflow-y:auto;padding:20px;">
+  <div style="border:2px solid var(--portal-green);background:#000;padding:28px 28px 22px;width:100%;max-width:480px;max-height:90vh;overflow-y:auto;box-shadow:0 0 20px var(--portal-green);box-sizing:border-box;">
+    <div style="font-size:15px;letter-spacing:4px;color:var(--portal-green);margin-bottom:4px;text-align:center;">TERMS &amp; CONDITIONS</div>
+    <div style="font-size:9px;letter-spacing:1.5px;color:#2a5a2a;text-align:center;margin-bottom:18px;">// SCHOOL PORTAL //</div>
+    <div id="tnc-body" style="font-size:11px;color:var(--portal-green-soft);letter-spacing:0.5px;line-height:1.8;">
+      <div style="color:#333;text-align:center;letter-spacing:1px;padding:20px 0;">Loading...</div>
+    </div>
+    <button onclick="closeTnC()" style="width:100%;padding:11px;background:var(--portal-green);color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;">✓ CLOSE</button>
+  </div>
+</div>
+<script>
+async function openTnC() {
+    const m = document.getElementById('tnc-modal');
+    m.style.display = 'flex';
+    const bodyEl = document.getElementById('tnc-body');
+    // Load from Supabase — fall back to hardcoded default if not set
+    try {
+        const text = await dbGetSetting('tnc_text');
+        if (text && text.trim()) {
+            // Render as preformatted text, safely escaped
+            bodyEl.innerHTML = '<pre style="white-space:pre-wrap;word-break:break-word;font-family:Arial,sans-serif;font-size:11px;color:var(--portal-green-soft);line-height:1.8;margin:0;">'
+                + text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</pre>';
+            return;
+        }
+    } catch(e) {}
+    // Default hardcoded fallback
+    bodyEl.innerHTML = `
+      <div style="margin-bottom:12px;font-size:10px;letter-spacing:2px;color:var(--portal-green);">1. AGREEMENT</div>
+      <p style="margin:0 0 10px;">By ticking the box and creating an account, you confirm that you have read and agree to follow all rules and conditions set out below.</p>
+      <div style="margin-bottom:12px;font-size:10px;letter-spacing:2px;color:var(--portal-green);">2. ELIGIBILITY</div>
+      <p style="margin:0 0 10px;">This portal is intended for current and past students and staff at St Brendan's College. Access by anyone outside of this institution is not permitted.</p>
+      <div style="margin-bottom:12px;font-size:10px;letter-spacing:2px;color:var(--portal-green);">3. LANGUAGE &amp; CONDUCT</div>
+      <p style="margin:0 0 6px;">The following are strictly prohibited at all times:</p>
+      <ul style="margin:0 0 10px;padding-left:16px;">
+        <li>Swearing, profanity, or offensive language of any kind</li>
+        <li>Abusive, threatening, or hateful language directed at any person</li>
+        <li>Harassment, bullying, or targeted abuse of any user</li>
+        <li>Discriminatory language including racism, sexism, or any other form of hate speech</li>
+        <li>Posting inappropriate, explicit, or harmful content</li>
+      </ul>
+      <p style="margin:0 0 10px;">Any such language will be automatically censored and logged. Flagged messages will be reviewed by an administrator and may result in disciplinary action.</p>
+      <div style="margin-bottom:12px;font-size:10px;letter-spacing:2px;color:var(--portal-green);">4. ACCOUNT &amp; ACCESS</div>
+      <p style="margin:0 0 10px;">Accounts may be suspended or permanently deleted at any time, without prior notice, at the discretion of an administrator.</p>
+      <div style="margin-bottom:12px;font-size:10px;letter-spacing:2px;color:var(--portal-green);">5. LIABILITY</div>
+      <p style="margin:0 0 10px;">The creator and administrators of this portal are not liable for any content posted, shared, or exchanged by users.</p>
+      <div style="margin-bottom:12px;font-size:10px;letter-spacing:2px;color:var(--portal-green);">6. PRIVACY &amp; MONITORING</div>
+      <p style="margin:0 0 10px;">Messages and files may be reviewed by administrators for safety and moderation purposes.</p>
+      <div style="margin-bottom:12px;font-size:10px;letter-spacing:2px;color:var(--portal-green);">7. AMENDMENTS</div>
+      <p style="margin:0 0 18px;">These terms may be updated at any time. Continued use of the portal constitutes acceptance of any revised terms.</p>`;
+}
+function closeTnC() { document.getElementById('tnc-modal').style.display='none'; }
+</script>
+
+<!-- T&C RE-AGREE MODAL -->
+<div id="tnc-reagree-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.97);z-index:2000000;justify-content:center;align-items:center;padding:20px;box-sizing:border-box;">
+  <div style="border:2px solid var(--portal-green);background:#000;padding:28px;width:100%;max-width:420px;box-shadow:0 0 24px var(--portal-green);text-align:center;">
+    <div style="font-size:14px;letter-spacing:4px;color:var(--portal-green);margin-bottom:6px;">TERMS UPDATED</div>
+    <div style="font-size:9px;letter-spacing:1.5px;color:#2a5a2a;margin-bottom:18px;">// ACTION REQUIRED //</div>
+    <p style="font-size:11px;color:var(--portal-green-soft);letter-spacing:0.5px;line-height:1.7;margin:0 0 18px;">The Terms &amp; Conditions for this portal have been updated since you last agreed. You must review and accept the new terms before continuing.</p>
+    <button onclick="openTnC()" style="width:100%;padding:10px;background:transparent;color:var(--portal-green);border:1px solid var(--portal-green);font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;margin-bottom:10px;">📄 READ TERMS &amp; CONDITIONS</button>
+    <label style="display:flex;align-items:flex-start;gap:9px;cursor:pointer;font-size:10px;letter-spacing:1px;color:var(--portal-green-soft);line-height:1.5;margin-bottom:16px;text-align:left;">
+      <input type="checkbox" id="tnc-reagree-check" style="margin-top:2px;accent-color:var(--portal-green);flex-shrink:0;">
+      <span>I have read and agree to the updated Terms &amp; Conditions.</span>
+    </label>
+    <button onclick="confirmReagree()" style="width:100%;padding:11px;background:var(--portal-green);color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;margin-bottom:10px;">▶ CONFIRM &amp; CONTINUE</button>
+    <button onclick="cancelReagree()" style="width:100%;padding:9px;background:transparent;color:#444;border:1px solid #222;font-size:10px;letter-spacing:1px;cursor:pointer;">← BACK TO LOGIN</button>
+  </div>
+</div>
+<script>
+let _reagreeUsername = null;
+function showTnCReagreeModal(username) {
+    _reagreeUsername = username;
+    document.getElementById('tnc-reagree-check').checked = false;
+    document.getElementById('tnc-reagree-modal').style.display = 'flex';
+}
+async function confirmReagree() {
+    if (!document.getElementById('tnc-reagree-check').checked) {
+        portalToast('Please tick the checkbox to confirm you have read and agreed to the Terms & Conditions.');
+        return;
+    }
+    const _tv = window._effectiveTncVersion || TNC_VERSION;
+    localStorage.setItem('_tnc_' + _reagreeUsername.toLowerCase(), _tv);
+    if (!localStorage.getItem('loggedInUser') && _pendingMatch) _establishSession(_pendingMatch);
+    try { await dbUpdateMyAccount({ tnc_version: _tv }); } catch(e) {}
+    document.getElementById('tnc-reagree-modal').style.display = 'none';
+    showStatus('Thank you. Entering portal...');
+    await _afterTncCheck();
+}
+function cancelReagree() {
+    document.getElementById('tnc-reagree-modal').style.display = 'none';
+    _reagreeUsername = null;
+    // Clear session so they're fully logged out
+    localStorage.removeItem('loggedInUser');
+    localStorage.removeItem('_portal_st');
+    localStorage.removeItem('_portal_su');
+    sessionStorage.clear();
+    showStatus('');
+}
+
+// ── WHAT'S NEW (update notes) — shown once per published update ──────────────
+// Content is admin-edited in admin.html → System Settings → Update Notes.
+function showUpdateModal(updateText, updateVersion) {
+    const existing = document.getElementById('_portal_update_modal');
+    if (existing) existing.remove();
+    const safeText = String(updateText)
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const overlay = document.createElement('div');
+    overlay.id = '_portal_update_modal';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.97);z-index:9999;display:flex;justify-content:center;align-items:center;padding:20px;box-sizing:border-box;';
+    overlay.innerHTML =
+        '<div style="border:2px solid var(--portal-green);background:#000;padding:28px;width:100%;max-width:420px;box-shadow:0 0 24px var(--portal-green);">' +
+            '<div style="font-size:14px;letter-spacing:4px;color:var(--portal-green);margin-bottom:6px;text-align:center;">WHAT\'S NEW</div>' +
+            '<div style="font-size:9px;letter-spacing:1.5px;color:#2a5a2a;margin-bottom:18px;text-align:center;">// UPDATE //</div>' +
+            '<pre style="white-space:pre-wrap;word-break:break-word;font-family:Arial,sans-serif;font-size:11px;color:var(--portal-green-soft);line-height:1.8;margin:0 0 20px;max-height:50vh;overflow-y:auto;">' + safeText + '</pre>' +
+            '<button id="_portal_update_ok_btn" style="width:100%;padding:11px;background:var(--portal-green);color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;">✓ GOT IT</button>' +
+        '</div>';
+    document.body.appendChild(overlay);
+    document.getElementById('_portal_update_ok_btn').onclick = () => _dismissUpdateModal(updateVersion);
+}
+async function _dismissUpdateModal(updateVersion) {
+    if (_pendingMatch) {
+        _pendingMatch.seen_update_version = updateVersion;
+        try { await dbUpdateAccount(_pendingMatch.username, { seen_update_version: updateVersion }); } catch(e) {}
+    }
+    const overlay = document.getElementById('_portal_update_modal');
+    if (overlay) overlay.remove();
+    await _afterUpdateCheck();
+}
+
+// ── MISSING INFO REMINDER — dismissible, never blocks login ──────────────────
+// Skipped entirely for accounts created via the admin panel (created_by_admin)
+// since an admin may have set those up deliberately without a school/email.
+function showMissingInfoReminder(missingSchool, missingEmail) {
+    const existing = document.getElementById('_portal_missing_info_modal');
+    if (existing) existing.remove();
+    const fields = [];
+    if (missingSchool) fields.push('SCHOOL');
+    if (missingEmail) fields.push('EMAIL');
+    const fieldText = fields.join(' and ');
+    const overlay = document.createElement('div');
+    overlay.id = '_portal_missing_info_modal';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.94);z-index:9999;display:flex;justify-content:center;align-items:center;padding:20px;box-sizing:border-box;';
+    overlay.innerHTML =
+        '<div style="border:2px solid var(--portal-green);background:#000;padding:28px;width:100%;max-width:380px;box-shadow:0 0 20px var(--portal-green);text-align:center;">' +
+            '<div style="font-size:13px;letter-spacing:3px;color:var(--portal-green);margin-bottom:14px;">ALMOST DONE</div>' +
+            '<p style="font-size:11px;color:var(--portal-green-soft);letter-spacing:0.5px;line-height:1.7;margin:0 0 20px;">Your account is missing your <strong>' + fieldText + '</strong>. You can add ' + (fields.length > 1 ? 'these' : 'this') + ' now, or skip and fill ' + (fields.length > 1 ? 'them' : 'it') + ' in later from Settings → Account.</p>' +
+            '<button id="_portal_missing_fill_btn" style="width:100%;padding:11px;background:var(--portal-green);color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;margin-bottom:10px;">📝 FILL IT IN NOW</button>' +
+            '<button id="_portal_missing_skip_btn" style="width:100%;padding:9px;background:transparent;color:#555;border:1px solid #333;font-size:10px;letter-spacing:1px;cursor:pointer;">✕ MAYBE LATER</button>' +
+        '</div>';
+    document.body.appendChild(overlay);
+    document.getElementById('_portal_missing_fill_btn').onclick = _goFillMissingInfo;
+    document.getElementById('_portal_missing_skip_btn').onclick = _dismissMissingInfo;
+}
+function _goFillMissingInfo() {
+    // Deep-link: settings.html checks this flag on load and opens the Account tab.
+    // Not marked as dismissed — if they don't actually fill it in, they'll be
+    // reminded again next login (only the explicit skip button stops that).
+    sessionStorage.setItem('_portal_open_account_tab', '1');
+    const overlay = document.getElementById('_portal_missing_info_modal');
+    if (overlay) overlay.remove();
+    showStatus('Login successful');
+    window.location.replace('settings.html');
+}
+async function _dismissMissingInfo() {
+    if (_pendingMatch) {
+        _pendingMatch.missing_info_dismissed = true;
+        try { await dbUpdateAccount(_pendingMatch.username, { missing_info_dismissed: true }); } catch(e) {}
+    }
+    const overlay = document.getElementById('_portal_missing_info_modal');
+    if (overlay) overlay.remove();
+    showStatus('Login successful');
+    window.location.replace('home.html');
+}
+
+// ── ACCOUNT REQUEST PENDING NOTICE ─────────────────────────────────────────────
+// Shown after registering while "Account Request" is ON (admin.html →
+// System Settings) — the account isn't created yet, it's sitting in the
+// pending queue for an admin to approve/deny.
+function showPendingAccountModal() {
+    const existing = document.getElementById('_portal_pending_account_modal');
+    if (existing) existing.remove();
+    const overlay = document.createElement('div');
+    overlay.id = '_portal_pending_account_modal';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.97);z-index:9999;display:flex;justify-content:center;align-items:center;padding:20px;box-sizing:border-box;';
+    overlay.innerHTML =
+        '<div style="border:2px solid var(--portal-green);background:#000;padding:32px 28px;width:100%;max-width:420px;box-shadow:0 0 24px var(--portal-green);text-align:center;">' +
+            '<div style="font-size:15px;letter-spacing:5px;color:var(--portal-green);margin-bottom:22px;">⚠ ATTENTION!</div>' +
+            '<p style="font-size:12px;color:var(--portal-green-soft);letter-spacing:1px;line-height:2;margin:0 0 26px;">Your account is <strong>pending creation</strong>.<br>This may take up to one day.</p>' +
+            '<button id="_portal_pending_ok_btn" style="width:100%;padding:11px;background:var(--portal-green);color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;">✓ UNDERSTOOD</button>' +
+        '</div>';
+    document.body.appendChild(overlay);
+    document.getElementById('_portal_pending_ok_btn').onclick = () => {
+        overlay.remove();
+        clearMessages();
+        cancelRegister();
+    };
+}
+
+// Display the website-shutdown message if the person was just redirected
+// here from another page because today is a configured shutdown day.
+(function () {
+    var msg = localStorage.getItem('_portal_shutdown_msg');
+    if (msg) {
+        localStorage.removeItem('_portal_shutdown_msg');
+        var el = document.getElementById('auth-error'); // fragment already in the DOM by the time this runs, unlike on first page load
+        if (el) el.innerText = msg;
+    }
+})();
+
+// ── CLOUDFLARE TURNSTILE — bot check for login + registration ───────────────
+// Plain JS variable, not localStorage/sessionStorage — by design, this means
+// it's only ever "passed" for the current page load, and resets the instant
+// the page is refreshed, exactly like a one-time-per-visit human check should.
+// The token itself is verified server-side in api/verify-turnstile.js (see
+// that file for why — it can't be safely checked from browser JS alone).
+let _portalTurnstileVerified = false;
+let _portalTurnstileWidgetId = null;
+let _portalTurnstileFailCount = 0;
+
+function _portalTurnstilePassed() { return _portalTurnstileVerified === true; }
+
+// Plain transient messages — "Verifying...", error text. Resets the element
+// back to simple text styling each time, in case the verified badge (below)
+// previously replaced its contents.
+function _portalTurnstileSetStatus(msg, ok) {
+    const el = document.getElementById('turnstile-status');
+    if (!el) return;
+    if (!msg) { el.style.display = 'none'; return; }
+    el.style.display = 'flex';
+    el.style.color = ok ? 'var(--portal-green-soft)' : 'var(--portal-red, #ff3f3f)';
+    el.style.border = 'none';
+    el.style.background = 'none';
+    el.style.boxShadow = 'none';
+    el.style.fontWeight = 'normal';
+    el.style.fontSize = '10px';
+    el.innerHTML = msg;
+}
+
+// The actual "you're verified" badge — bold, bordered, glowing green, so it's
+// unmistakable rather than easy to miss like a thin line of small text.
+function _portalTurnstileShowVerifiedBadge() {
+    const el = document.getElementById('turnstile-status');
+    if (!el) return;
+    el.style.display = 'flex';
+    el.style.color = 'var(--portal-green)';
+    el.style.border = '1px solid var(--portal-green)';
+    el.style.background = 'color-mix(in srgb, var(--portal-green) 10%, transparent)';
+    el.style.boxShadow = '0 0 8px color-mix(in srgb, var(--portal-green) 35%, transparent)';
+    el.style.fontWeight = 'bold';
+    el.style.fontSize = '13px';
+    el.style.letterSpacing = '2px';
+    el.style.padding = '10px';
+    el.style.width = '100%';
+    el.style.boxSizing = 'border-box';
+    el.innerHTML = '<span style="font-size:16px;">✓</span> VERIFIED — NOT A BOT';
+}
+
+async function _portalTurnstileSuccess(token) {
+    // Hold the token so login / registration / password-reset can send it.
+    // Those endpoints verify it themselves, per request — the check below is
+    // only for immediate UI feedback. A CAPTCHA the server does not check on
+    // the request that matters is decorative, which is what it used to be.
+    window._portalTurnstileToken = token;
+    _portalTurnstileSetStatus('Verifying...', true);
+    try {
+        const res = await fetch('/api/verify-turnstile', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token })
+        });
+        // The endpoint can fail in ways that aren't valid JSON (e.g. a 404
+        // HTML page if /api isn't deployed, or a 500 from a missing secret
+        // key) — read as text first so a bad response shows a real error
+        // instead of crashing inside res.json() and falling into the catch
+        // block below, which used to silently auto-retry forever.
+        const raw = await res.text();
+        let data = null;
+        try { data = JSON.parse(raw); } catch (e) { /* not JSON — handled below */ }
+
+        if (!res.ok || !data) {
+            console.error('Turnstile verify failed — HTTP', res.status, 'body:', raw);
+            _portalTurnstileFail('Server error (HTTP ' + res.status + '). Check the browser console, or that TURNSTILE_SECRET_KEY is set in Vercel and the project has been redeployed.');
+            return;
+        }
+        if (data.success) {
+            _portalTurnstileVerified = true;
+            _portalTurnstileFailCount = 0;
+            // Widget stays visible (just dimmed) rather than disappearing —
+            // makes it obvious at a glance that the check happened and passed,
+            // instead of the verification UI vanishing the moment it's done.
+            const widget = document.getElementById('turnstile-widget');
+            if (widget) { widget.style.opacity = '0.5'; widget.style.pointerEvents = 'none'; }
+            _portalTurnstileShowVerifiedBadge();
+        } else {
+            console.error('Turnstile verify returned success:false —', data.error || '(no error message)');
+            _portalTurnstileFail(data.error || 'Verification failed — please try again.');
+        }
+    } catch (e) {
+        console.error('Turnstile verify request threw:', e);
+        _portalTurnstileFail('Could not reach the verification server — check your connection.');
+    }
+}
+
+// Centralised failure handler — caps automatic retries so a persistently
+// broken backend shows a clear "something's wrong" message and a manual
+// retry button, instead of silently looping reset → auto-pass → fail forever
+// (which is what was happening: Managed/Non-Interactive mode can re-solve
+// itself with no human action, so an unconditional auto-reset on failure
+// just fed straight back into the same failing request on repeat).
+function _portalTurnstileFail(msg) {
+    _portalTurnstileVerified = false;
+    _portalTurnstileFailCount++;
+    if (_portalTurnstileFailCount >= 2) {
+        _portalTurnstileSetStatus(msg + ' (stopped auto-retrying — tap below to try again)', false);
+        const widget = document.getElementById('turnstile-widget');
+        if (widget) {
+            widget.style.display = 'none';
+            widget.insertAdjacentHTML('afterend',
+                '<button type="button" id="turnstile-retry-btn" class="auth-btn muted" style="margin-top:6px;" onclick="_portalTurnstileManualRetry()">↻ TRY VERIFICATION AGAIN</button>');
+        }
+        return;
+    }
+    _portalTurnstileSetStatus(msg, false);
+    if (window.turnstile && _portalTurnstileWidgetId !== null) turnstile.reset(_portalTurnstileWidgetId);
+}
+
+function _portalTurnstileManualRetry() {
+    _portalTurnstileFailCount = 0;
+    const btn = document.getElementById('turnstile-retry-btn');
+    if (btn) btn.remove();
+    const widget = document.getElementById('turnstile-widget');
+    if (widget) { widget.style.display = 'block'; widget.style.opacity = '1'; widget.style.pointerEvents = 'auto'; }
+    _portalTurnstileSetStatus('', true);
+    if (window.turnstile && _portalTurnstileWidgetId !== null) turnstile.reset(_portalTurnstileWidgetId);
+}
+
+function _portalTurnstileExpired() {
+    // Token expired before they ever submitted anything — quietly require
+    // a fresh solve rather than letting a stale "verified" flag linger.
+    _portalTurnstileVerified = false;
+    _portalTurnstileSetStatus('', true);
+    const widget = document.getElementById('turnstile-widget');
+    if (widget) { widget.style.display = 'block'; widget.style.opacity = '1'; widget.style.pointerEvents = 'auto'; }
+}
+
+// Called by the Turnstile script itself once it finishes loading (see the
+// ?onload= param on the <script src="...api.js?onload=..."> tag in <head>).
+function _portalTurnstileOnLoad() {
+    if (!window.turnstile) return;
+    if (!window.PORTAL_TURNSTILE || !window.PORTAL_TURNSTILE.siteKey || window.PORTAL_TURNSTILE.siteKey.indexOf('PASTE_') === 0) {
+        console.error('Turnstile site key is not configured — see Website/turnstile_config.js');
+        _portalTurnstileSetStatus('Verification is not configured yet — contact an admin.', false);
+        return;
+    }
+    _portalTurnstileWidgetId = turnstile.render('#turnstile-widget', {
+        sitekey: window.PORTAL_TURNSTILE.siteKey,
+        theme: 'dark',
+        callback: _portalTurnstileSuccess,
+        'expired-callback': _portalTurnstileExpired,
+        'error-callback': function (code) { _portalTurnstileSetStatus('Verification widget failed to load (code ' + code + ').', false); }
+    });
+}
+</script>

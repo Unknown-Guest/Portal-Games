@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="assets/js/core/portal_migrate.js"></script><script src="assets/js/core/portal_sw_register.js"></script><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portal - Portal Site</title>
+
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/img/favicon-16.png">
+<link rel="apple-touch-icon" href="assets/img/favicon-180.png">
+<link rel="shortcut icon" href="favicon.ico">
+<style>
+    :root { --portal-green: #ffffff; --portal-green-soft: #d9d9d9; --portal-red: #ff3f3f; --portal-gray: #666; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--portal-bg, #000); font-family: Arial, sans-serif; color: var(--portal-green); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+    #bar { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--portal-green); background: var(--portal-bg, #000); flex-shrink: 0; flex-wrap: wrap; }
+    #bar img { height: 30px; width: auto; cursor: pointer; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--portal-green) 60%, transparent)); }
+    .bar-btn { padding: 7px 12px; background: transparent; border: 1px solid var(--portal-green); color: var(--portal-green); font-size: 10px; font-weight: bold; letter-spacing: 2px; cursor: pointer; transition: 0.15s; font-family: Arial, sans-serif; white-space: nowrap; }
+    .bar-btn:hover { background: var(--portal-green); color: #000; }
+    .bar-btn.danger { border-color: var(--portal-red); color: var(--portal-red); }
+    .bar-btn.danger:hover { background: var(--portal-red); color: #000; }
+    #titles { flex: 1; min-width: 160px; }
+    #site-title { font-size: 15px; letter-spacing: 2px; text-shadow: 0 0 6px var(--portal-green); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #site-sub { font-size: 10px; letter-spacing: 1px; color: var(--portal-gray); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    #stage { flex: 1; position: relative; background: #fff; min-height: 0; }
+    #frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+    #msg { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 14px; justify-content: center; align-items: center; background: var(--portal-bg, #000); color: var(--portal-green-soft); font-size: 12px; letter-spacing: 1.5px; text-align: center; padding: 20px; }
+    #msg[hidden] { display: none; }
+    #stage:fullscreen { background: #000; }
+
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 100; display: flex; justify-content: center; align-items: center; }
+    .modal-overlay[hidden] { display: none; }
+    .modal-box { border: 2px solid var(--portal-green); background: #000; box-shadow: 0 0 20px var(--portal-green); padding: 24px 28px; width: 360px; max-width: calc(100vw - 24px); display: flex; flex-direction: column; gap: 12px; }
+    .modal-box.red { border-color: var(--portal-red); box-shadow: 0 0 20px var(--portal-red); }
+    .modal-title { font-size: 13px; letter-spacing: 3px; }
+    .modal-body { font-size: 12px; color: var(--portal-green-soft); line-height: 1.6; }
+    .modal-btn { padding: 10px; font-size: 11px; font-weight: bold; letter-spacing: 2px; cursor: pointer; border: none; font-family: Arial, sans-serif; background: var(--portal-green); color: #000; }
+    .modal-btn.secondary { background: transparent; border: 1px solid var(--portal-green); color: var(--portal-green); opacity: 0.7; }
+    .modal-btn.secondary:hover { opacity: 1; }
+    .modal-btn.del { background: var(--portal-red); }
+    .reason { display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; padding: 3px 0; }
+
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: var(--portal-bg, #000); }
+    ::-webkit-scrollbar-thumb { background: var(--portal-green, #3fbf3f); border-radius: 5px; border: 2px solid var(--portal-bg, #000); }
+</style>
+
+<script src="assets/js/config/supabase_config.js"></script>
+<script src="assets/js/core/portal_data.js"></script>
+<script src="assets/js/core/portal_escape.js"></script>
+<script src="assets/js/core/portal_core.js"></script>
+<script src="assets/js/core/portal_site_icons.js"></script>
+<script src="assets/js/core/portal_dialog.js"></script>
+</head>
+<body>
+
+<div id="bar">
+    <img src="assets/img/Portal_Logo.png" alt="Portal" title="Home" onclick="location.href='home.html'">
+    <button class="bar-btn" id="back-btn" title="Back to Portal Sites">‹ PORTAL SITES</button>
+    <div id="titles">
+        <div id="site-title">LOADING…</div>
+        <div id="site-sub"></div>
+    </div>
+    <button class="bar-btn" id="report-btn" hidden>🚨 REPORT</button>
+    <button class="bar-btn danger" id="delete-btn" hidden>✕ DELETE</button>
+    <button class="bar-btn" id="restart-btn" hidden title="Restart from the beginning">⟳ RESTART</button>
+    <button class="bar-btn" id="full-btn" hidden>FULLSCREEN</button>
+</div>
+
+<div id="stage">
+    <!-- Published code runs here, sandboxed WITHOUT allow-same-origin: it gets an opaque origin, so it
+         cannot read this site's cookies or storage, or call the Portal API as the viewer. -->
+    <iframe id="frame" title="Portal Site" referrerpolicy="no-referrer"
+            sandbox="allow-scripts allow-modals allow-forms allow-pointer-lock allow-popups"></iframe>
+    <div id="msg"><div>LOADING…</div></div>
+</div>
+
+<div class="modal-overlay" id="report-modal" hidden>
+    <div class="modal-box">
+        <div class="modal-title">🚨 REPORT</div>
+        <div class="modal-body" id="report-what"></div>
+        <div id="report-reasons"></div>
+        <button class="modal-btn" id="report-send" style="background:var(--portal-red);">SUBMIT</button>
+        <button class="modal-btn secondary" id="report-cancel">CANCEL</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="delete-modal" hidden>
+    <div class="modal-box red">
+        <div class="modal-title" style="color:var(--portal-red);">⚠ CONFIRM DELETE</div>
+        <div class="modal-body" id="delete-what"></div>
+        <button class="modal-btn del" id="delete-yes">✕ YES, DELETE</button>
+        <button class="modal-btn secondary" id="delete-no">CANCEL</button>
+    </div>
+</div>
+
+<script>
+'use strict';
+(function () {
+    const $ = id => document.getElementById(id);
+    const frame = $('frame'), msg = $('msg');
+    const params = new URLSearchParams(location.search);
+    const siteId = params.get('id') || '';
+    const BACK = 'websites.html?tab=portalsites';
+    let site = null;
+
+    $('back-btn').onclick = () => { location.href = BACK; };
+
+    function showMsg(text, withBack) {
+        msg.hidden = false; msg.textContent = '';
+        const t = document.createElement('div'); t.textContent = text; msg.appendChild(t);
+        if (withBack) {
+            const b = document.createElement('button'); b.className = 'bar-btn'; b.textContent = '‹ BACK TO PORTAL SITES';
+            b.onclick = () => { location.href = BACK; }; msg.appendChild(b);
+        }
+    }
+
+    /* ── sound bridge (same messages the PortalCode preview uses) ───────────
+       Published code calls PortalCode.playSound('name'); the page posts that up
+       here and we play the matching file, then tell it when the sound ended. */
+    const live = new Map();           // <audio> -> id
+    let volume = 1;
+    function findSound(name) {
+        const q = String(name).toLowerCase(), list = (site && site.sounds) || [];
+        const base = s => s.name.replace(/\.[^.]+$/, '').toLowerCase();
+        return list.find(s => s.name.toLowerCase() === q || String(s.path).toLowerCase() === q) || list.find(s => base(s) === q) || null;
+    }
+    function tellEnded(id) { try { frame.contentWindow.postMessage({ __pc: 1, kind: 'soundEnded', id }, '*'); } catch (e) {} }
+    function stopAll() {
+        Array.from(live.keys()).forEach(a => { const id = live.get(a); live.delete(a); try { a.pause(); } catch (e) {} tellEnded(id); });
+    }
+    window.addEventListener('message', e => {
+        if (e.source !== frame.contentWindow) return;
+        const m = e.data; if (!m || !m.__pc || m.kind !== 'sound') return;
+        const d = m.data || {};
+        if (d.cmd === 'play') {
+            const s = findSound(d.name);
+            if (!s) { tellEnded(d.id); return; }
+            const a = new Audio(s.data); a.volume = volume; live.set(a, d.id);
+            const done = () => { if (live.has(a)) { const id = live.get(a); live.delete(a); tellEnded(id); } };
+            a.addEventListener('ended', done); a.addEventListener('error', done);
+            a.play().catch(done);
+        } else if (d.cmd === 'stop') stopAll();
+        else if (d.cmd === 'volume') { volume = Math.max(0, Math.min(1, Number(d.v) / 100 || 0)); live.forEach((id, a) => { a.volume = volume; }); }
+    });
+    window.addEventListener('pagehide', stopAll);
+
+    function run() { stopAll(); frame.srcdoc = ''; setTimeout(() => { frame.srcdoc = site.html; }, 0); }
+
+    /* ── buttons ───────────────────────────────────────────────────────── */
+    $('restart-btn').onclick = run;
+    $('full-btn').onclick = () => {
+        const st = $('stage');
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else if (st.requestFullscreen) st.requestFullscreen().catch(() => {});
+    };
+    document.addEventListener('fullscreenchange', () => { $('full-btn').textContent = document.fullscreenElement ? 'EXIT FULLSCREEN' : 'FULLSCREEN'; });
+
+    $('delete-btn').onclick = () => { $('delete-what').textContent = 'This permanently removes "' + site.title + '" from Portal Sites. This cannot be undone.'; $('delete-modal').hidden = false; };
+    $('delete-no').onclick = () => { $('delete-modal').hidden = true; };
+    $('delete-yes').onclick = async () => {
+        $('delete-yes').disabled = true;
+        const r = await window.dbDeletePortalSite(site.id);
+        if (r) { location.replace(BACK); return; }
+        $('delete-yes').disabled = false; $('delete-modal').hidden = true;
+        portalToast((window.__SB_LAST_ERROR && window.__SB_LAST_ERROR.message) || 'Could not delete that site.');
+    };
+
+    const REASONS = ['Inappropriate content', 'Offensive material', 'Harmful/dangerous content', 'Spam', 'Other'];
+    $('report-btn').onclick = () => {
+        $('report-what').textContent = 'Reporting Portal Site: ' + site.title;
+        const box = $('report-reasons'); box.textContent = '';
+        REASONS.forEach((r, i) => {
+            const l = document.createElement('label'); l.className = 'reason';
+            const inp = document.createElement('input'); inp.type = 'radio'; inp.name = 'reason'; inp.value = r; inp.checked = i === 0;
+            l.appendChild(inp); l.appendChild(document.createTextNode(r)); box.appendChild(l);
+        });
+        $('report-modal').hidden = false;
+    };
+    $('report-cancel').onclick = () => { $('report-modal').hidden = true; };
+    $('report-send').onclick = async () => {
+        const r = document.querySelector('input[name=reason]:checked'); if (!r) return;
+        $('report-send').disabled = true;
+        const ok = await window.dbCreateReport({ reported_by: localStorage.getItem('loggedInUser') || '', target_user: site.owner, source: 'websites', reason: r.value, content: 'Portal Site: ' + site.title, content_id: site.id, status: 'pending' });
+        $('report-send').disabled = false; $('report-modal').hidden = true;
+        portalToast(ok === null ? 'Could not send the report. Please try again.' : 'Report submitted. A teacher or admin will review it shortly.');
+    };
+
+    /* ── load ──────────────────────────────────────────────────────────── */
+    window.addEventListener('DOMContentLoaded', async () => {
+        if (!localStorage.getItem('loggedInUser')) { location.href = 'index.html'; return; }
+        if (!siteId) { $('site-title').textContent = 'NOT FOUND'; showMsg('// NO PORTAL SITE SELECTED //', true); return; }
+
+        site = await window.dbGetPortalSite(siteId);
+        if (!site) {
+            const e = window.__SB_LAST_ERROR || {};
+            $('site-title').textContent = e.status === 404 ? 'NOT FOUND' : 'UNAVAILABLE';
+            showMsg(e.status === 404 ? '// THIS PORTAL SITE DOES NOT EXIST (IT MAY HAVE BEEN DELETED) //'
+                  : e.status === 403 ? '// YOU DO NOT HAVE ACCESS TO WEBSITES //'
+                  : '// COULD NOT LOAD THIS PORTAL SITE. TRY AGAIN. //', true);
+            return;
+        }
+        document.title = 'Portal - ' + site.title;
+        $('site-title').textContent = site.title.toUpperCase();
+        $('site-sub').textContent = 'by ' + site.owner + (site.description ? '  ·  ' + site.description : '');
+        $('site-sub').title = site.description || '';
+        $('report-btn').hidden = !!site.mine;
+        $('delete-btn').hidden = !site.canDelete;
+        $('restart-btn').hidden = false; $('full-btn').hidden = false;
+        msg.hidden = true;
+        frame.srcdoc = site.html;
+    });
+})();
+</script>
+</body>
+</html>

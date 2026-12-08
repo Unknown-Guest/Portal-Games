@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="assets/js/core/portal_migrate.js"></script><script src="assets/js/core/portal_sw_register.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portal - Websites</title>
+
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/img/favicon-16.png">
+<link rel="apple-touch-icon" href="assets/img/favicon-180.png">
+<link rel="shortcut icon" href="favicon.ico">
+<style>
+    :root { --portal-green: #ffffff; --portal-green-soft: #d9d9d9; --portal-red: #ff3f3f; --portal-gray: #666; --portal-gold: #ffcc00; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--portal-bg, #000); font-family: Arial, sans-serif; color: var(--portal-green); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    #header { width: 100%; display: flex; align-items: center; border-bottom: 2px solid var(--portal-green); box-shadow: 0 0 12px var(--portal-green), inset 0 0 6px color-mix(in srgb, var(--portal-green) 8%, transparent); padding: 10px 24px; background: var(--portal-bg, #000); flex-shrink: 0; gap: 16px; }
+    #header-logo { height: 56px; width: auto; display: block; flex-shrink: 0; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--portal-green) 60%, transparent)); cursor: pointer; }
+    #header-titles { flex: 1; text-align: center; }
+    #header-spacer { width: 56px; flex-shrink: 0; }
+    #header-title { font-size: 28px; font-weight: bold; letter-spacing: 8px; text-shadow: 0 0 10px var(--portal-green), 0 0 2px var(--portal-green); }
+    #header-sub { font-size: 10px; letter-spacing: 2px; color: var(--portal-green-soft); text-shadow: 0 0 4px var(--portal-green-soft); margin-top: 5px; }
+    #navbar { width: 100%; display: flex; align-items: stretch; height: 45px; border-bottom: 1px solid var(--portal-green); background: var(--portal-bg, #000); flex-shrink: 0; overflow: hidden; }
+    .nav-btn { padding: 0 20px; background: transparent; border: none; border-right: 1px solid var(--portal-green); color: var(--portal-green); font-size: 12px; font-weight: bold; letter-spacing: 2.5px; cursor: pointer; transition: 0.15s; opacity: 0.6; flex-shrink: 0; white-space: nowrap; }
+    .nav-btn:hover { opacity: 1; background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); }
+    .nav-btn.active { opacity: 1; background: var(--portal-green); color: var(--portal-active-text, #000); box-shadow: 0 0 10px var(--portal-green); }
+    #nav-settings { display: flex; align-items: center; justify-content: center; padding: 0 18px; background: transparent; border: none; border-left: 1px solid var(--portal-green); color: var(--portal-green); cursor: pointer; opacity: 0.5; transition: 0.15s; margin-left: auto; }
+    #nav-settings svg { width: 19px; height: 19px; display: block; }
+    #nav-settings:hover, #nav-settings.active { opacity: 1; }
+    #nav-refresh { padding: 0 18px; background: transparent; border: none; border-left: 1px solid var(--portal-green); color: var(--portal-green); font-size: 13px; cursor: pointer; opacity: 0.5; transition: 0.15s; }
+    #nav-refresh:hover { opacity: 1; }
+    #nav-logout { padding: 0 24px; background: transparent; border: none; border-left: 1px solid var(--portal-green); color: var(--portal-green); font-size: 11px; letter-spacing: 2px; cursor: pointer; opacity: 0.5; transition: 0.15s; }
+    #nav-logout:hover { opacity: 1; color: var(--portal-red); }
+    #main { display: flex; flex: 1; overflow: hidden; background: var(--portal-bg, #000); }
+    #sidebar { width: 180px; display: flex; flex-direction: column; background: var(--portal-bg, #000); flex-shrink: 0; overflow-y: auto; }
+    #sidebar-label { padding: 14px 16px 10px; font-size: 10px; letter-spacing: 2px; color: var(--portal-gray); border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 15%, transparent); }
+    .sidebar-tab { padding: 13px 16px; background: transparent; border: none; border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 15%, transparent); color: var(--portal-green); font-size: 11px; letter-spacing: 1.5px; cursor: pointer; text-align: left; transition: 0.15s; opacity: 0.55; width: 100%; }
+    .sidebar-tab:hover { background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); opacity: 1; }
+    .sidebar-tab.active { opacity: 1; background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); border-left: 3px solid var(--portal-green); }
+
+    .panel-handle { width: 14px; flex-shrink: 0; background: var(--portal-bg, #000); border-right: 1px solid var(--portal-green); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--portal-green); font-size: 12px; user-select: none; transition: background 0.15s; }
+    .panel-handle:hover { background: color-mix(in srgb, var(--portal-green) 15%, transparent); }
+    #sidebar { transition: width 0.15s ease, min-width 0.15s ease, padding 0.15s ease; }
+    #sidebar.panel-collapsed { width: 0 !important; min-width: 0 !important; padding: 0 !important; border-right: none; overflow: hidden; }
+
+    #content-area { flex: 1; overflow-y: auto; padding: 28px 32px; display: flex; flex-direction: column; gap: 20px; background: var(--portal-bg, #000); }
+    .section-head { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--portal-green); padding-bottom: 10px; flex-wrap: wrap; }
+    .section-title { font-size: 14px; letter-spacing: 4px; text-shadow: 0 0 6px var(--portal-green); flex-shrink: 0; }
+    #tab-search { flex: 1; padding: 5px 10px; background: var(--portal-bg, #000); border: 1px solid color-mix(in srgb, var(--portal-green) 40%, transparent); color: var(--portal-green); font-size: 11px; outline: none; letter-spacing: 1px; max-width: 220px; }
+    #tab-search::placeholder { color: color-mix(in srgb, var(--portal-green) 35%, transparent); }
+    #tab-search:focus { border-color: var(--portal-green); }
+    .add-btn { padding: 6px 14px; background: transparent; border: 1px solid var(--portal-green); color: var(--portal-green); font-size: 10px; letter-spacing: 2px; cursor: pointer; transition: 0.15s; flex-shrink: 0; }
+    .add-btn:hover { background: var(--portal-green); color: #000; }
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+    .card { border: 1px solid color-mix(in srgb, var(--portal-green) 15%, transparent); background: var(--portal-bg, #000); padding: 16px; display: flex; flex-direction: column; gap: 8px; transition: 0.15s; position: relative; }
+    .card:hover { border-color: var(--portal-green); box-shadow: 0 0 8px color-mix(in srgb, var(--portal-green) 8%, transparent); }
+    .card-title { font-size: 13px; letter-spacing: 1px; color: var(--portal-green); padding-right: 20px; }
+    .card-desc { font-size: 11px; color: var(--portal-gray); line-height: 1.5; flex: 1; }
+    .card-footer { display: flex; align-items: center; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+    .card-link { padding: 6px 12px; background: var(--portal-green); color: #000; font-size: 10px; font-weight: bold; letter-spacing: 1px; text-decoration: none; cursor: pointer; transition: 0.15s; display: inline-block; border: none; font-family: Arial, sans-serif; }
+    .card-link:hover { background: var(--portal-green); }
+    .card-del { position: absolute; top: 8px; right: 8px; background: transparent; border: none; color: #333; font-size: 14px; cursor: pointer; transition: 0.15s; }
+    .card-del:hover { color: var(--portal-red); }
+    .card-tag { font-size: 9px; padding: 2px 6px; border-radius: 8px; letter-spacing: 1px; }
+    .tag-web  { border: 1px solid var(--portal-green); color: var(--portal-green); }
+    .tag-game { border: 1px solid var(--portal-gold);  color: var(--portal-gold); }
+    .empty-msg { font-size: 11px; color: var(--portal-gray); letter-spacing: 1px; padding: 20px 0; }
+    .code-snippet { background: var(--portal-bg, #000); border: 1px solid color-mix(in srgb, var(--portal-green) 40%, transparent); padding: 7px 10px; font-family: monospace; font-size: 10px; color: #4a8a4a; line-height: 1.5; white-space: pre-wrap; word-break: break-all; max-height: 55px; overflow: hidden; }
+
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 100; justify-content: center; align-items: center; }
+    .modal-overlay.open { display: flex; }
+    .modal-box { border: 2px solid var(--portal-green); background: #000; box-shadow: 0 0 20px var(--portal-green); padding: 26px 30px; width: 380px; display: flex; flex-direction: column; gap: 13px; max-height: 90vh; overflow-y: auto; }
+    .modal-box.red-border { border-color: var(--portal-red); box-shadow: 0 0 20px var(--portal-red); }
+    .modal-title { font-size: 13px; letter-spacing: 3px; }
+    .modal-title.red { color: var(--portal-red); }
+    .modal-lbl { font-size: 10px; letter-spacing: 1.5px; color: var(--portal-green-soft); }
+    .modal-body { font-size: 12px; color: var(--portal-green-soft); line-height: 1.6; }
+    .modal-input { width: 100%; padding: 10px 12px; background: var(--portal-bg, #000); border: 1px solid var(--portal-green); color: var(--portal-green); font-size: 13px; outline: none; font-family: Arial, sans-serif; }
+    .modal-input::placeholder { color: color-mix(in srgb, var(--portal-green) 35%, transparent); }
+    .modal-textarea { width: 100%; padding: 10px 12px; background: var(--portal-bg, #000); border: 1px solid var(--portal-green); color: var(--portal-green); font-size: 12px; outline: none; font-family: monospace; resize: vertical; min-height: 70px; }
+    .modal-error { color: var(--portal-red); font-size: 11px; min-height: 14px; }
+    .modal-btn { padding: 10px; font-size: 11px; font-weight: bold; letter-spacing: 2px; cursor: pointer; border: none; font-family: Arial, sans-serif; transition: 0.15s; }
+    .modal-btn.primary { background: var(--portal-green); color: #000; }
+    .modal-btn.secondary { background: transparent; border: 1px solid var(--portal-green); color: var(--portal-green); opacity: 0.6; }
+    .modal-btn.secondary:hover { opacity: 1; }
+    .modal-btn.del { background: var(--portal-red); color: #000; }
+    .modal-btn.del:hover { background: #ff6f6f; }
+
+    .long-overflow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+
+/* Themed scrollbar — follows whatever colours the user has picked, same
+   variables as everything else on this page, so it updates live with them. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--portal-bg, #000); }
+::-webkit-scrollbar-thumb { background: var(--portal-green, #3fbf3f); border-radius: 5px; border: 2px solid var(--portal-bg, #000); }
+::-webkit-scrollbar-thumb:hover { background: var(--portal-green-soft, #6fdc6f); }
+* { scrollbar-width: thin; scrollbar-color: var(--portal-green, #3fbf3f) var(--portal-bg, #000); }
+</style>
+
+<script src="assets/js/config/supabase_config.js"></script>
+<script src="assets/js/core/portal_data.js"></script>
+<script src="assets/js/core/db.js"></script>
+<script src="assets/js/core/portal_local_store.js"></script>
+<script src="assets/js/core/portal_escape.js"></script>
+<script src="assets/js/core/portal_core.js"></script>
+<script src="assets/js/config/games_manifest.js"></script>
+<script src="assets/js/config/websites_manifest.js"></script>
+<script src="assets/js/core/portal_site_icons.js"></script>
+<script src="assets/js/core/portal_rmb.js"></script>
+<script src="assets/js/core/games_gate.js"></script>
+<script src="assets/js/core/portal_dialog.js"></script>
+</head>
+<body>
+
+<div id="imp-banner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:99999;background:#a0f;color:#000;text-align:center;padding:6px;font-size:11px;font-weight:bold;letter-spacing:2px;">
+    👤 IMPERSONATING: <span id="imp-banner-name"></span> &nbsp;|&nbsp;
+    <span onclick="portalLogout()" style="cursor:pointer;text-decoration:underline;">RETURN TO ADMIN</span>
+</div>
+
+<div id="header">
+    <img id="header-logo" src="assets/img/Portal_Logo.png" alt="Portal" onclick="window.location.href='home.html'"/>
+    <div id="header-titles">
+        <div id="header-title">WEBSITES</div>
+        <div id="header-sub">// PROTECTED WEBSITE //</div>
+    </div>
+    <div id="header-spacer"></div>
+</div>
+
+<div id="navbar" data-nav="websites"></div>
+<script src="assets/js/core/portal_nav.js"></script>
+
+<div id="main">
+    <div id="sidebar">
+        <div id="sidebar-label">CATEGORY</div>
+        <button class="sidebar-tab" id="tab-websites" onclick="switchTab('websites', this)">🌐 WEBSITES</button>
+        <button class="sidebar-tab" id="tab-games"    onclick="switchTab('games', this)" style="display:none;">🎮 GAMES</button>
+        <button class="sidebar-tab" id="tab-portalsites" onclick="switchTab('portalsites', this)">🧩 PORTAL SITES</button>
+    </div>
+    <div class="panel-handle" id="sidebar-handle" onclick="togglePanel('sidebar')">‹</div>
+
+    <div id="content-area">
+        <div class="section-head">
+            <div class="section-title" id="section-title">WEBSITES</div>
+            <input id="tab-search" placeholder="SEARCH..." oninput="onSearchInput()" style="visibility:hidden;"/>
+            <button class="add-btn" id="add-btn" onclick="openAddModal()" style="display:none;">+ ADD</button>
+        </div>
+        <div class="card-grid" id="card-grid"><div class="empty-msg">// SELECT A CATEGORY FROM THE SIDEBAR //</div></div>
+    </div>
+</div>
+
+<!-- ADD WEBSITE / GAME MODAL -->
+<div class="modal-overlay" id="add-modal">
+    <div class="modal-box">
+        <div class="modal-title" id="add-modal-title">ADD ENTRY</div>
+        <div class="modal-lbl">TITLE</div>
+        <input class="modal-input" id="add-title" placeholder="Name" maxlength="60"/>
+        <div class="modal-lbl">URL</div>
+        <input class="modal-input" id="add-url" placeholder="https://..." maxlength="200"/>
+        <div class="modal-lbl">DESCRIPTION</div>
+        <input class="modal-input" id="add-desc" placeholder="Short description..." maxlength="120"/>
+        <div id="add-schools-wrap" style="display:none;flex-direction:column;gap:6px;">
+            <div class="modal-lbl">VISIBLE TO SCHOOL(S)</div>
+            <div id="add-schools-list" style="display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto;border:1px solid color-mix(in srgb, var(--portal-green) 25%, transparent);padding:8px 10px;">
+                <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;"><input type="checkbox" value="St_Brendans_College"/> St Brendan's College</label>
+                <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;"><input type="checkbox" value="St_Ursulas_College"/> St Ursula's College</label>
+                <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;"><input type="checkbox" value="Heights_College"/> Heights College</label>
+                <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;"><input type="checkbox" value="Yeppoon_State_High_School"/> Yeppoon State High School</label>
+                <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;"><input type="checkbox" value="Emmaus_College"/> Emmaus College</label>
+                <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;"><input type="checkbox" value="Rocky_Grammar"/> Rocky Grammar</label>
+            </div>
+        </div>
+        <div class="modal-error" id="add-error"></div>
+        <button class="modal-btn primary" onclick="submitAdd()">▶ ADD</button>
+        <button class="modal-btn secondary" onclick="closeModal('add-modal')">CANCEL</button>
+    </div>
+</div>
+
+<!-- CONFIRM DELETE MODAL -->
+<div class="modal-overlay" id="confirm-modal">
+    <div class="modal-box red-border">
+        <div class="modal-title red">⚠ CONFIRM DELETE</div>
+        <div class="modal-body" id="confirm-body"></div>
+        <button class="modal-btn del" onclick="confirmYes()" style="margin-top:6px;">✕ YES, DELETE</button>
+        <button class="modal-btn secondary" onclick="closeModal('confirm-modal')">CANCEL</button>
+    </div>
+</div>
+
+<script>
+'use strict';
+
+// Resolved once at load: the current superadmin's username, used below to
+// exempt system/superadmin-authored content from the "report" button.
+// Previously hardcoded to the literal string 'restricted' — broke the
+// moment that account was renamed, and would break again on any future
+// rename. dbGetAccounts() is the public directory op; the is_superadmin
+// field on it is safe to expose (same sensitivity as the role field already
+// returned there) and lets this resolve dynamically instead.
+let _superAdminUsername = null;
+(async () => {
+    try {
+        const accts = await dbGetAccounts();
+        const sa = accts.find(a => a.is_superadmin);
+        if (sa) _superAdminUsername = sa.username;
+    } catch (e) {}
+})();
+
+const SITE_LINKS_CACHE_TTL = 10 * 60 * 1000;
+let websitesCache = [];
+let portalSitesCache = [];
+let customGamesCache = null;
+let currentUser = '', currentUserData = null, isAdmin = false, isTeacher = false;
+
+function togglePanel(panelId) {
+    const panel = document.getElementById(panelId);
+    const handle = document.getElementById(panelId + '-handle');
+    if (!panel) return;
+    const collapsed = panel.classList.toggle('panel-collapsed');
+    if (handle) handle.textContent = collapsed ? '›' : '‹';
+}
+let activeTab = 'websites', pendingConfirm = null;
+
+// Which site_links "type" each sidebar tab shows.
+const TAB_TYPE = { websites: 'website', games: 'game', portalsites: 'portalsite' };
+
+function _mapLinkRow(x) {
+    return {
+        id: x.id, title: x.title, url: x.url, description: x.description || '',
+        type: x.type || 'website', addedBy: x.added_by || x.addedBy || '',
+        addedAt: x.added_at || x.addedAt || 0, builtin: !!x.builtin,
+        schools: Array.isArray(x.schools) ? x.schools : []
+    };
+}
+
+function getBuiltinGames() { return (window.PORTAL_BUILTIN_GAMES || []).slice(); }
+
+// Hardcoded sites from assets/js/config/websites_manifest.js (edit that file to add/remove).
+function getBuiltinWebsites() { return (window.PORTAL_BUILTIN_WEBSITES || []).slice(); }
+
+function getWebsites() {
+    if (activeTab === 'games') return getBuiltinGames().concat(customGamesCache || []);
+    if (activeTab === 'portalsites') return portalSitesCache;
+    // Some built-in items (Chess, Chess Puzzles, etc.) are classified as
+    // type:'website' in assets/js/config/games_manifest.js rather than type:'game', so they show under Websites.
+    // renderCards()'s own type filter still separates these correctly per tab.
+    const builtin = getBuiltinGames().filter(g => g.type === 'website').concat(getBuiltinWebsites());
+    // A site added through the database that is also in a manifest shows once.
+    const have = new Set(builtin.map(b => b.url));
+    return builtin.concat(websitesCache.filter(w => !have.has(w.url)));
+}
+
+async function _loadWebsites(force) {
+    const key = 'portal_site_links_web_' + currentUser.toLowerCase(), tsKey = key + '_ts';
+    if (!force) {
+        try {
+            const ts = parseInt(localStorage.getItem(tsKey) || '0', 10);
+            if (Date.now() - ts < SITE_LINKS_CACHE_TTL) {
+                const raw = localStorage.getItem(key);
+                if (raw) { websitesCache = JSON.parse(raw); return; }
+            }
+        } catch (e) {}
+    }
+    try {
+        const links = await dbGetSiteLinks({ type: 'website', select: 'id,title,url,description,type,added_by,added_at,schools' });
+        websitesCache = (links || []).map(_mapLinkRow);
+        // Admins manage every school's websites, so they need the full list.
+        // Everyone else should never have another school's website data
+        // written to this device's storage at all — not just hidden in the
+        // UI — so filter it out here, before it's cached, not just at render.
+        const cacheable = isAdmin ? websitesCache : websitesCache.filter(w => {
+            const mySchool = currentUserData && currentUserData.school;
+            return !w.schools || w.schools.length === 0 || (mySchool && w.schools.includes(mySchool));
+        });
+        try { localStorage.setItem(key, JSON.stringify(cacheable)); localStorage.setItem(tsKey, String(Date.now())); } catch (e) {}
+    } catch (e) { console.error('Failed to load websites:', e); websitesCache = []; }
+}
+
+async function _loadCustomGames(force) {
+    const key = 'portal_site_links_custom_games_' + currentUser.toLowerCase(), tsKey = key + '_ts';
+    if (!force && customGamesCache !== null) return;
+    if (!force) {
+        try {
+            const ts = parseInt(localStorage.getItem(tsKey) || '0', 10);
+            if (Date.now() - ts < SITE_LINKS_CACHE_TTL) {
+                const raw = localStorage.getItem(key);
+                if (raw) { customGamesCache = JSON.parse(raw); return; }
+            }
+        } catch (e) {}
+    }
+    try {
+        const links = await dbGetSiteLinks({ type: 'game', select: 'id,title,url,description,type,added_by,added_at,schools' });
+        const builtinUrls = new Set(getBuiltinGames().map(g => g.url));
+        // Games are visible to everyone regardless of school (see renderCards),
+        // so no school-filtering needed here — only excluding built-ins, which
+        // already live in assets/js/config/games_manifest.js and don't need caching again.
+        customGamesCache = (links || []).map(_mapLinkRow).filter(g => !builtinUrls.has(g.url));
+        try { localStorage.setItem(key, JSON.stringify(customGamesCache)); localStorage.setItem(tsKey, String(Date.now())); } catch (e) {}
+    } catch (e) { console.error('Failed to load custom games:', e); customGamesCache = []; }
+}
+
+// Portal Sites: projects people publish from PortalCode ("Upload to Portal"),
+// stored in the portal_sites table. Open to everyone who can open Websites;
+// not school-scoped. The server says which ones are yours (`mine`).
+async function _loadPortalSites(force) {
+    const key = 'portal_site_links_portal_' + currentUser.toLowerCase(), tsKey = key + '_ts';
+    if (!force) {
+        try {
+            const ts = parseInt(localStorage.getItem(tsKey) || '0', 10);
+            if (Date.now() - ts < SITE_LINKS_CACHE_TTL) {
+                const raw = localStorage.getItem(key);
+                if (raw) { portalSitesCache = JSON.parse(raw); return; }
+            }
+        } catch (e) {}
+    }
+    try {
+        const sites = await dbListPortalSites();
+        portalSitesCache = (sites || []).map(x => ({
+            id: x.id, title: x.title, description: x.description || '',
+            url: '/portalsite.html?id=' + encodeURIComponent(x.id),   // opens the sandboxed viewer
+            type: 'portalsite', addedBy: x.owner || '', addedAt: x.updated_at || x.created_at || 0,
+            builtin: false, schools: [], mine: !!x.mine
+        }));
+        try { localStorage.setItem(key, JSON.stringify(portalSitesCache)); localStorage.setItem(tsKey, String(Date.now())); } catch (e) {}
+    } catch (e) { console.error('Failed to load portal sites:', e); portalSitesCache = []; }
+}
+
+async function refreshSiteLinks(force) {
+    if (activeTab === 'games') await _loadCustomGames(force);
+    else if (activeTab === 'portalsites') await _loadPortalSites(force);
+    else await _loadWebsites(force);
+}
+
+function portalRefreshWebsites() {
+    try {
+        const u = currentUser.toLowerCase();
+        ['portal_site_links_web_'+u, 'portal_site_links_web_'+u+'_ts', 'portal_site_links_custom_games_'+u, 'portal_site_links_custom_games_'+u+'_ts', 'portal_site_links_portal_'+u, 'portal_site_links_portal_'+u+'_ts'].forEach(k => localStorage.removeItem(k));
+    } catch (e) {}
+    location.reload();
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function openModal(id)  { document.getElementById(id).classList.add('open'); }
+function openConfirm(msg, fn) { pendingConfirm = fn; document.getElementById('confirm-body').innerText = msg; openModal('confirm-modal'); }
+function confirmYes() { closeModal('confirm-modal'); if (pendingConfirm) pendingConfirm(); pendingConfirm = null; }
+
+// ── TABS — lazy-loads a tiny per-tab fragment ──
+async function switchTab(tab, btn) {
+    activeTab = tab;
+    document.querySelectorAll('.sidebar-tab').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    else { const el = document.getElementById('tab-' + tab); if (el) el.classList.add('active'); }
+
+    document.getElementById('tab-search').style.visibility = 'visible';
+    document.getElementById('tab-search').value = '';
+    const placeholders = { websites: '🔍 SEARCH WEBSITES...', games: '🔍 SEARCH GAMES...', portalsites: '🔍 SEARCH PORTAL SITES...' };
+    document.getElementById('tab-search').placeholder = placeholders[tab] || '🔍 SEARCH...';
+    const titles = { websites: 'WEBSITES', games: 'GAMES', portalsites: 'PORTAL SITES' };
+    document.getElementById('section-title').innerText = titles[tab] || tab.toUpperCase();
+
+    let canAdd = false;
+    // Portal Sites arrive via PortalCode's "Upload to Portal", not an ADD button.
+    if (tab === 'websites') canAdd = isAdmin || isTeacher;
+    if (tab === 'games')    canAdd = !isTeacher;
+    const addBtn = document.getElementById('add-btn');
+    addBtn.style.display = canAdd ? 'block' : 'none';
+    addBtn.onclick = openAddModal;
+    document.getElementById('card-grid').innerHTML = '<div class="empty-msg">// LOADING... //</div>';
+
+    // Load the tiny per-tab fragment. Everyone who can open Websites can see Games.
+    await portalLoadFragment('websites_' + tab, '#section-init');
+
+    if (tab === 'portalsites') {
+        await _loadPortalSites();
+        renderCards();
+    } else if (tab === 'games') {
+        renderCards();
+        _loadCustomGames().then(() => renderCards()).catch(() => {});
+    } else {
+        // Websites data is no longer eager-loaded on page init — fetch it
+        // now if this is the first time the Websites tab has been opened.
+        if (!websitesCache.length) await _loadWebsites();
+        renderCards();
+    }
+}
+
+function onSearchInput() { renderCards(); }
+
+// ── WEBSITES / GAMES (shared render — same card layout, different data) ───────
+function _cardHref(url) {
+    url = String(url || '').trim();
+    if (!url) return '#';
+    if (url.startsWith('http') || url.startsWith('../') || url.startsWith('/')) return portalEscape(url);
+    return '#';
+}
+
+function renderCards() {
+    const query = (document.getElementById('tab-search').value || '').toLowerCase().trim();
+    const typeKey = TAB_TYPE[activeTab] || 'website';
+    let all = getWebsites().filter(w => w.type === typeKey);
+    // School visibility — Websites tab only (Games stay visible to everyone
+    // regardless of school, including built-in games). A link with no
+    // schools recorded at all (added before this feature existed, or
+    // deliberately left unrestricted) stays visible to everyone. Admins
+    // always see every website regardless of school.
+    if (typeKey === 'website' && !isAdmin) {
+        const mySchool = currentUserData && currentUserData.school;
+        all = all.filter(w => !w.schools || w.schools.length === 0 || (mySchool && w.schools.includes(mySchool)));
+    }
+    if (query) all = all.filter(w => (w.title||'').toLowerCase().includes(query) || (w.description||'').toLowerCase().includes(query));
+    const grid = document.getElementById('card-grid');
+    if (!all.length) { grid.innerHTML = `<div class="empty-msg">${query ? '// NO RESULTS //' : '// NOTHING HERE YET //'}</div>`; return; }
+    grid.innerHTML = '';
+    all.forEach(w => {
+        const isOwner = w.addedBy && w.addedBy.toLowerCase() === currentUser.toLowerCase();
+        const canDel = !w.builtin && (isAdmin || (activeTab === 'portalsites' ? !!w.mine : (isTeacher && isOwner)));
+        const schoolTag = (typeKey === 'website' && w.schools && w.schools.length)
+            ? `<span class="card-tag" style="border-color:#888;color:#888;" title="${w.schools.map(s => portalEscape(portalSchoolLabel(s))).join(', ')}">🏫 ${w.schools.length > 1 ? w.schools.length + ' SCHOOLS' : portalEscape(portalSchoolLabel(w.schools[0]))}</span>`
+            : '';
+        const div = document.createElement('div');
+        div.className = 'card';
+        div.innerHTML = `
+            ${canDel ? `<button class="card-del" onclick="deleteEntry('${w.id}')">✕</button>` : ''}
+            ${(activeTab === 'games' || activeTab === 'portalsites') && !canDel && !w.builtin && w.addedBy && w.addedBy.toLowerCase() !== currentUser.toLowerCase() && (!_superAdminUsername || w.addedBy.toLowerCase() !== _superAdminUsername.toLowerCase()) ? `<button class="card-del" style="background:#1a0a00;color:#ff9900;border-color:#ff9900;" onclick="openWebReportModal(this.dataset.owner,this.dataset.title,this.dataset.id,'${activeTab === 'games' ? 'game' : 'site'}')" data-owner="${portalEscape(w.addedBy)}" data-title="${portalEscape(w.title)}" data-id="${w.id}" title="Report">🚨</button>` : ''}
+            <div class="card-title">${portalEscape(w.title)}</div>
+            <div class="card-desc">${portalEscape(w.description || '')}</div>
+            <div class="card-footer">
+                <a class="card-link" href="${_cardHref(w.url)}" ${String(w.url||'').startsWith('http')?'target="_blank" rel="noopener"':''}>▶ OPEN</a>
+                <span class="card-tag ${w.type === 'game' ? 'tag-game' : 'tag-web'}">${w.type === 'game' ? '🎮 GAME' : w.type === 'portalsite' ? '🧩 PORTAL SITE' : '🌐 SITE'}</span>
+                ${schoolTag}
+            </div>`;
+        grid.appendChild(div);
+    });
+}
+
+function openAddModal() {
+    document.getElementById('add-modal-title').innerText = activeTab === 'games' ? 'ADD GAME' : 'ADD WEBSITE';
+    ['add-title','add-url','add-desc'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('add-error').innerText = '';
+    // School picker only matters for Websites — Games aren't school-scoped.
+    // Shown when adding a website AND the current user has no school of
+    // their own to auto-assign (typically an admin).
+    const schoolWrap = document.getElementById('add-schools-wrap');
+    if (schoolWrap) {
+        const needsSchoolPicker = activeTab !== 'games' && !(currentUserData && currentUserData.school);
+        schoolWrap.style.display = needsSchoolPicker ? '' : 'none';
+        if (needsSchoolPicker) document.querySelectorAll('#add-schools-list input[type=checkbox]').forEach(cb => cb.checked = false);
+    }
+    openModal('add-modal');
+    setTimeout(() => document.getElementById('add-title').focus(), 80);
+}
+
+function submitAdd() {
+    const title = document.getElementById('add-title').value.trim();
+    const url   = document.getElementById('add-url').value.trim();
+    const desc  = document.getElementById('add-desc').value.trim();
+    if (!title || !url) { document.getElementById('add-error').innerText = 'Title and URL are required.'; return; }
+    const isGameTab = activeTab === 'games';
+    if (isGameTab && !url.startsWith('http') && !url.startsWith('../')) { document.getElementById('add-error').innerText = 'URL must start with http/https or ../ (portal path).'; return; }
+    if (!isGameTab && !url.startsWith('http')) { document.getElementById('add-error').innerText = 'URL must start with http/https.'; return; }
+
+    // Determine schools for a website: auto-assign to the adder's own school
+    // if they have one; otherwise require at least one school checked.
+    let schools = [];
+    if (!isGameTab) {
+        if (currentUserData && currentUserData.school) {
+            schools = [currentUserData.school];
+        } else {
+            schools = Array.from(document.querySelectorAll('#add-schools-list input[type=checkbox]:checked')).map(cb => cb.value);
+            if (!schools.length) { document.getElementById('add-error').innerText = 'Select at least one school for this website.'; return; }
+        }
+    }
+
+    (async function () {
+        const type = isGameTab ? 'game' : 'website';
+        const payload = { id: Date.now().toString(), title, url, description: desc, type, added_by: currentUser, added_at: Date.now() };
+        if (!isGameTab) payload.schools = schools;
+        await dbCreateSiteLink(payload);
+        closeModal('add-modal');
+        if (type === 'game') await _loadCustomGames(true);
+        else await _loadWebsites(true);
+        renderCards();
+    })().catch(e => { document.getElementById('add-error').innerText = String(e && e.message ? e.message : e); });
+}
+
+function deleteEntry(id) {
+    const w = getWebsites().find(x => x.id === id);
+    if (w && w.builtin) return;
+    openConfirm(`This will remove "${w ? w.title : 'this entry'}" from the list. The actual website is not affected.`, () => {
+        (async function () {
+            if (activeTab === 'portalsites') await dbDeletePortalSite(id);
+            else await dbDeleteSiteLink(id);
+            if (activeTab === 'games') await _loadCustomGames(true);
+            else if (activeTab === 'portalsites') await _loadPortalSites(true);
+            else await _loadWebsites(true);
+            renderCards();
+        })().catch(e => console.error('deleteEntry failed:', e));
+    });
+}
+
+// ── WEBSITE REPORTS ────────────────────────────────────────────────────────────
+function openWebReportModal(owner, title, entryId, type) {
+    const reasons = ['Inappropriate content','Offensive material','Harmful/dangerous link','Spam','Other'];
+    let html = `<div style="margin-bottom:10px;font-size:11px;color:var(--portal-green-soft);">Reporting ${type}: <strong style="color:var(--portal-green);">${portalEscape(title)}</strong></div>`;
+    reasons.forEach((r,i) => { html += `<label style="display:flex;align-items:center;gap:8px;font-size:11px;cursor:pointer;padding:3px 0;"><input type="radio" name="wrpt" value="${r}" ${i===0?'checked':''}>${r}</label>`; });
+    const modal = document.createElement('div');
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:9999;display:flex;justify-content:center;align-items:center;';
+    modal.innerHTML = `<div style="border:2px solid var(--portal-green);background:#000;padding:24px;width:340px;box-shadow:0 0 16px var(--portal-green);">
+        <div style="font-size:12px;letter-spacing:3px;color:var(--portal-green);margin-bottom:14px;">🚨 REPORT</div>
+        ${html}
+        <div style="display:flex;gap:8px;margin-top:16px;">
+            <button id="wrpt-submit" style="flex:1;padding:9px;background:#ff3f3f;color:#000;border:none;font-size:11px;font-weight:bold;cursor:pointer;letter-spacing:1px;">SUBMIT</button>
+            <button id="wrpt-cancel" style="flex:1;padding:9px;background:transparent;color:#555;border:1px solid #333;font-size:11px;cursor:pointer;">CANCEL</button>
+        </div>
+    </div>`;
+    document.body.appendChild(modal);
+    modal.querySelector('#wrpt-cancel').onclick = () => modal.remove();
+    modal.querySelector('#wrpt-submit').onclick = async () => {
+        const r = modal.querySelector('input[name=wrpt]:checked');
+        if (!r) return;
+        await dbCreateReport({ reported_by: currentUser, target_user: owner, source: type === 'game' ? 'games' : 'websites', reason: r.value, content: title, content_id: entryId, status: 'pending' });
+        modal.remove();
+        portalToast('Report submitted. A teacher or admin will review it shortly.');
+    };
+}
+
+// ── INIT ───────────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', async function () {
+    if (window.DB) await DB._initPromise;
+
+    const username = localStorage.getItem('loggedInUser');
+    if (!username) { window.location.href = 'index.html'; return; }
+    currentUser = username;
+
+    if (window.portalLocalStore) {
+        const storeState = await portalLocalStore.init(currentUser);
+        if (storeState.needsReconfirm) portalLocalStore.showReconnectBanner();
+        if (window.DB) DB.syncToLocalStore().catch(() => {});
+    }
+    const _access = JSON.parse(localStorage.getItem('_portal_access') || '[]');
+    const _role = localStorage.getItem('_portal_role') || 'student';
+    const _accRecord = await dbGetAccount(username);
+    currentUserData = { username, access: _access, role: _role, school: (_accRecord && _accRecord.school) || '' };
+    if (!_access.includes('Websites')) {
+        document.getElementById('main').innerHTML = '<div style="flex:1;display:flex;justify-content:center;align-items:center;font-size:12px;letter-spacing:1.5px;color:var(--portal-green-soft);opacity:0.5;">// ACCESS DENIED //</div>';
+        return;
+    }
+    isAdmin   = currentUserData.access.includes('Admin');
+    isTeacher = _role === 'teacher';
+
+    // Games and Portal Sites are open to everyone who can open Websites. (Only students and admins get the
+    // ADD GAME button; teachers can see and play games but not add them.)
+    const gamesTab = document.getElementById('tab-games');
+    if (gamesTab) gamesTab.style.display = '';
+
+    portalInitNav();
+    portalInitImpersonationBanner();
+
+    // No category loads automatically — _loadWebsites() and switchTab() now
+    // only run once the user actually clicks a sidebar category. The one
+    // exception: a link like websites.html?tab=portalsites (the "back" button
+    // on a Portal Site) opens that category.
+    const _want = new URLSearchParams(location.search).get('tab');
+    if (_want === 'portalsites' || _want === 'websites') switchTab(_want);
+});
+</script>
+
+<!-- Hidden container — per-tab fragments inject nothing visible here, they just gate/init -->
+<div id="section-init" style="display:none;"></div>
+
+<script src="assets/js/core/call_popup.js"></script>
+<script src="assets/js/core/portal_bottombar.js"></script>
+<script src="assets/js/core/portal_polish.js"></script>
+</body>
+</html>

@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="assets/js/core/portal_migrate.js"></script><script src="assets/js/core/portal_sw_register.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portal - Admin</title>
+
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/img/favicon-16.png">
+<link rel="apple-touch-icon" href="assets/img/favicon-180.png">
+<link rel="shortcut icon" href="favicon.ico">
+<style>
+    :root { --portal-green: #ffffff; --portal-green-soft: #d9d9d9; --portal-red: #ff3f3f; --portal-orange: #ff9900; --portal-gray-text: #666; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background-color: var(--portal-bg, #000); font-family: Arial, sans-serif; color: var(--portal-green); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+    #header { width: 100%; display: flex; align-items: center; border-bottom: 2px solid var(--portal-green); box-shadow: 0 0 12px var(--portal-green), inset 0 0 6px color-mix(in srgb, var(--portal-green) 8%, transparent); padding: 10px 24px; background: var(--portal-bg, #000); flex-shrink: 0; gap: 16px; }
+    #header-logo { height: 56px; width: auto; display: block; flex-shrink: 0; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--portal-green) 60%, transparent)); cursor: pointer; }
+    #header-titles { flex: 1; text-align: center; }
+    #header-spacer { width: 56px; flex-shrink: 0; }
+    #header-title { font-size: 28px; font-weight: bold; letter-spacing: 8px; text-shadow: 0 0 10px var(--portal-green), 0 0 2px var(--portal-green); }
+    #header-sub { font-size: 10px; letter-spacing: 2px; color: var(--portal-green-soft); text-shadow: 0 0 4px var(--portal-green-soft); margin-top: 5px; }
+
+    #navbar { width: 100%; display: flex; align-items: stretch; height: 45px; border-bottom: 1px solid var(--portal-green); background: var(--portal-bg, #000); flex-shrink: 0; overflow: hidden; }
+    .nav-btn { padding: 0 20px; background: transparent; border: none; border-right: 1px solid var(--portal-green); color: var(--portal-green); font-size: 12px; font-weight: bold; letter-spacing: 2.5px; cursor: pointer; transition: 0.15s; opacity: 0.6; flex-shrink: 0; white-space: nowrap; }
+    .nav-btn:hover { opacity: 1; background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); }
+    .nav-btn.active { opacity: 1; background: var(--portal-green); color: var(--portal-active-text, #000); box-shadow: 0 0 10px var(--portal-green); }
+    .nav-btn.active:hover { background: var(--portal-green); filter: brightness(1.2); }
+    #nav-settings { display: flex; align-items: center; justify-content: center; padding: 0 18px; background: transparent; border: none; border-left: 1px solid var(--portal-green); color: var(--portal-green); cursor: pointer; opacity: 0.5; transition: 0.15s; margin-left: auto; }
+    #nav-settings svg { width: 19px; height: 19px; display: block; }
+    #nav-settings:hover, #nav-settings.active { opacity: 1; }
+    #nav-refresh { padding: 0 18px; background: transparent; border: none; border-left: 1px solid var(--portal-green); color: var(--portal-green); font-size: 13px; cursor: pointer; opacity: 0.5; transition: 0.15s; }
+    #nav-refresh:hover { opacity: 1; }
+    #nav-logout { padding: 0 24px; background: transparent; border: none; border-left: 1px solid var(--portal-green); color: var(--portal-green); font-size: 11px; letter-spacing: 2px; cursor: pointer; opacity: 0.5; transition: 0.15s; }
+    #nav-logout:hover { opacity: 1; color: var(--portal-red); }
+
+    #main { display: flex; flex: 1; overflow: hidden; background: var(--portal-bg, #000); }
+    #sidebar { width: 180px; display: flex; flex-direction: column; background: var(--portal-bg, #000); flex-shrink: 0; overflow-y: auto; }
+    #sidebar-label { padding: 14px 16px 10px; font-size: 10px; letter-spacing: 2px; color: var(--portal-gray-text); border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 15%, transparent); }
+    .sidebar-tab { padding: 13px 16px; background: transparent; border: none; border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 15%, transparent); color: var(--portal-green); font-size: 11px; letter-spacing: 1.5px; cursor: pointer; text-align: left; transition: 0.15s; opacity: 0.55; width: 100%; font-family: Arial, sans-serif; }
+    .sidebar-tab:hover { background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); opacity: 1; }
+    .sidebar-tab.active { opacity: 1; background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); border-left: 3px solid var(--portal-green); }
+
+    .panel-handle { width: 14px; flex-shrink: 0; background: var(--portal-bg, #000); border-right: 1px solid var(--portal-green); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--portal-green); font-size: 12px; user-select: none; transition: background 0.15s; }
+    .panel-handle:hover { background: color-mix(in srgb, var(--portal-green) 15%, transparent); }
+    #sidebar { transition: width 0.15s ease, min-width 0.15s ease, padding 0.15s ease; }
+    #sidebar.panel-collapsed { width: 0 !important; min-width: 0 !important; padding: 0 !important; border-right: none; overflow: hidden; }
+
+    #admin-content { flex: 1; padding: 24px 30px; overflow-y: auto; background: var(--portal-bg, #000); }
+    #admin-content.flush { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+
+    .section-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--portal-green); padding-bottom: 10px; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+    .section-header h2 { font-size: 15px; letter-spacing: 3px; text-shadow: 0 0 4px var(--portal-green); }
+    .section-search { padding: 6px 10px; background: var(--portal-bg, #000); border: 1px solid var(--portal-green); color: var(--portal-green); font-size: 11px; outline: none; letter-spacing: 1px; min-width: 160px; }
+    .section-search::placeholder { color: color-mix(in srgb, var(--portal-green) 35%, transparent); }
+    .refresh-btn { padding: 6px 12px; background: transparent; border: 1px solid var(--portal-green); color: var(--portal-green); font-size: 10px; letter-spacing: 1.5px; cursor: pointer; transition: 0.15s; font-family: Arial, sans-serif; }
+    .refresh-btn:hover { background: color-mix(in srgb, var(--portal-green) 10%, transparent); }
+    .empty-msg { padding: 20px; font-size: 11px; letter-spacing: 1px; color: var(--portal-gray-text); text-align: center; line-height: 1.8; }
+
+    .account-item, .request-item, .deleted-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; border: 1px solid color-mix(in srgb, var(--portal-green) 25%, transparent); padding: 12px 16px; margin-bottom: 8px; background: #050505; font-size: 12px; flex-wrap: wrap; }
+    .account-item.special-account { border-color: var(--portal-orange); }
+    .account-info-top { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px; }
+    .account-controls-row, .account-controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .account-controls-stack { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; flex-shrink: 0; }
+    .admin-btn { padding: 6px 11px; background: transparent; border: 1px solid var(--portal-green); color: var(--portal-green); font-size: 10px; letter-spacing: 1px; cursor: pointer; transition: 0.15s; font-family: Arial, sans-serif; white-space: nowrap; }
+    .admin-btn:hover { background: color-mix(in srgb, var(--portal-green) 12%, transparent); }
+    .admin-btn.allow { border-color: var(--portal-green); color: var(--portal-green); }
+    .admin-btn.iFfcgMXAdx-btn { border-color: var(--portal-red); color: var(--portal-red); }
+    .admin-btn.delete { border-color: var(--portal-red); color: var(--portal-red); }
+    .admin-btn.delete.disabled { opacity: 0.3; cursor: not-allowed; }
+    .shutdown-day-btn { border-color: #444; color: #666; }
+    .shutdown-day-btn:hover { border-color: var(--portal-red); color: var(--portal-red); }
+    .shutdown-day-btn.active { border-color: var(--portal-red); color: var(--portal-red); background: color-mix(in srgb, var(--portal-red) 12%, transparent); box-shadow: 0 0 6px var(--portal-red); }
+    .access-btn { padding: 6px 11px; background: transparent; border: 1px solid #333; color: #555; font-size: 10px; letter-spacing: 1px; cursor: pointer; transition: 0.15s; font-family: Arial, sans-serif; white-space: nowrap; }
+    .access-btn.access-on { border-color: var(--portal-green); color: var(--portal-green); background: color-mix(in srgb, var(--portal-green) 8%, transparent); }
+    .access-btn.access-off:hover { border-color: #555; color: #888; }
+    .commands-row { margin-top: 6px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--portal-green) 10%, transparent); }
+    .star-btn { cursor: pointer; font-size: 16px; padding: 0 4px; }
+    .star-on { color: #ffcc00; }
+    .star-off { color: #333; }
+
+    .modal-overlay-x { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 9999; justify-content: center; align-items: center; }
+
+/* Themed scrollbar — follows whatever colours the user has picked, same
+   variables as everything else on this page, so it updates live with them. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--portal-bg, #000); }
+::-webkit-scrollbar-thumb { background: var(--portal-green, #3fbf3f); border-radius: 5px; border: 2px solid var(--portal-bg, #000); }
+::-webkit-scrollbar-thumb:hover { background: var(--portal-green-soft, #6fdc6f); }
+* { scrollbar-width: thin; scrollbar-color: var(--portal-green, #3fbf3f) var(--portal-bg, #000); }
+</style>
+
+<script src="assets/js/config/supabase_config.js"></script>
+<script src="assets/js/core/portal_data.js"></script>
+<script src="assets/js/core/db.js"></script>
+<script src="assets/js/core/portal_local_store.js"></script>
+<script src="assets/js/core/portal_escape.js"></script>
+<script src="assets/js/core/portal_api.js"></script>
+<script src="assets/js/core/portal_core.js"></script>
+
+<script>
+/* ── ADMIN ACCESS GUARD ────────────────────────────────────────────────────
+   Admin-page-specific check beyond the generic assets/js/core/portal_core.js session guard:
+   re-verifies Admin access against the DB and suspends the account on a
+   failed attempt. Kept here (not in assets/js/core/portal_core.js) since no other page does
+   this aggressive a check.
+──────────────────────────────────────────────────────────────────────────── */
+(function () {
+    async function checkAdminAccess() {
+        var u = localStorage.getItem('loggedInUser');
+        if (!u) { window.location.href = 'index.html'; return; }
+        var access = JSON.parse(localStorage.getItem('_portal_access') || '[]');
+        if (!access.includes('Admin')) {
+            var r = await sbReq('GET', 'accounts', null, 'username=eq.' + encodeURIComponent(u) + '&deleted=eq.false');
+            var me = r && r[0];
+            if (!me || !(me.access && me.access.includes('Admin'))) {
+                // Previously also auto-suspended `u` here via a direct anon-key
+                // write — but `u` is just whatever this browser's own
+                // localStorage claims, unverified. That meant anyone could set
+                // their own localStorage to someone ELSE's username, load this
+                // page, and this code would suspend that other person's real
+                // account. Logging the attempt is still useful; mutating an
+                // account based on unverified client input is not.
+                await dbLogViolation(u, 'UNAUTHORIZED_ACCESS', 'Attempted access to Admin Panel');
+                localStorage.removeItem('loggedInUser'); sessionStorage.clear();
+                window.location.href = 'index.html'; return;
+            }
+        }
+    }
+    document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', checkAdminAccess) : checkAdminAccess();
+})();
+</script>
+<script>
+// Server-side access gate. The page's own localStorage checks decide only what
+// is DRAWN — they are attacker-controlled, so they cannot be the real check.
+// This asks the server what this account actually holds and replaces the page
+// if the answer is no, so a tampered _portal_access value shows an access-denied
+// screen rather than a working-looking admin panel whose buttons all 403.
+(function () {
+    if (typeof window.portalRequireArea === 'function') {
+        window.portalRequireArea('Admin');
+    }
+})();
+</script>
+<script src="assets/js/core/portal_site_icons.js"></script>
+<script src="assets/js/core/portal_rmb.js"></script>
+<script src="assets/js/core/portal_dialog.js"></script>
+</head>
+<body>
+
+<div id="imp-banner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:99999;background:#a0f;color:#000;text-align:center;padding:6px;font-size:11px;font-weight:bold;letter-spacing:2px;">
+    👤 IMPERSONATING: <span id="imp-banner-name"></span> &nbsp;|&nbsp;
+    <span onclick="portalLogout()" style="cursor:pointer;text-decoration:underline;">RETURN TO ADMIN</span>
+</div>
+
+<div id="header">
+    <img id="header-logo" src="assets/img/Portal_Logo.png" alt="Portal" onclick="window.location.href='home.html'"/>
+    <div id="header-titles">
+        <div id="header-title">ADMIN PANEL</div>
+        <div id="header-sub">// ACCOUNT CONTROL PANEL //</div>
+    </div>
+    <div id="header-spacer"></div>
+</div>
+
+<div id="navbar" data-nav="admin"></div>
+<script src="assets/js/core/portal_nav.js"></script>
+
+<div id="main">
+    <div id="sidebar">
+        <div id="sidebar-label">SECTIONS</div>
+        <button class="sidebar-tab" data-portal-only="1" onclick="switchSection('system', this)">⚙ SYSTEM SETTINGS</button>
+        <button class="sidebar-tab" data-portal-only="1" onclick="switchSection('messages_settings', this)">💬 MESSAGES SETTINGS</button>
+        <button class="sidebar-tab" onclick="switchSection('classes', this)"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.125em"><path d="M3 5.5 12 3l9 2.5v1L12 9 3 6.5z"/><path d="M6 10v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/></svg> CLASSES</button>
+        <button class="sidebar-tab" onclick="switchSection('accounts', this)"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.125em"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M17 8v6M14 11h6"/></svg> ACCOUNTS</button>
+        <button class="sidebar-tab" onclick="switchSection('announce', this)"><i data-pi="megaphone"></i> ANNOUNCEMENTS</button>
+        <button class="sidebar-tab" id="sidebar-pending" onclick="switchSection('pending', this)">📥 PENDING REQUESTS</button>
+        <button class="sidebar-tab" onclick="switchSection('students', this)">📚 STUDENTS</button>
+        <button class="sidebar-tab" onclick="switchSection('teachers', this)">🏫 TEACHERS</button>
+        <button class="sidebar-tab" onclick="switchSection('admins', this)">🔐 ADMINISTRATORS</button>
+        <button class="sidebar-tab" onclick="switchSection('login_history', this)">📋 LOGIN HISTORY</button>
+        <button class="sidebar-tab" onclick="switchSection('violations', this)">🚨 SECURITY VIOLATIONS</button>
+        <button class="sidebar-tab" data-portal-only="1" onclick="switchSection('reset_codes', this)">🔑 RESET CODES</button>
+        <button class="sidebar-tab" onclick="switchSection('deleted', this)">⏳ DELETED ACCOUNTS</button>
+    </div>
+    <div class="panel-handle" id="sidebar-handle" onclick="togglePanel('sidebar')">‹</div>
+    <div id="admin-content">
+        <div class="admin-empty" style="padding:20px;font-size:11px;color:#555;letter-spacing:1px;">// SELECT A SECTION FROM THE SIDEBAR //</div>
+    </div>
+</div>
+
+<script src="assets/js/core/portal_phone_panels.js"></script>
+
+<!-- SET TEMP PASSWORD MODAL -->
+<div id="set-temp-pass-modal" class="modal-overlay-x">
+  <div style="border:2px solid #4af;background:#000;padding:28px;width:360px;box-shadow:0 0 20px #4af;">
+    <div style="font-size:12px;letter-spacing:3px;color:#4af;margin-bottom:4px;">🔐 SET TEMPORARY PASSWORD</div>
+    <div id="set-temp-pass-for" style="font-size:10px;color:#555;letter-spacing:1px;margin-bottom:16px;"></div>
+    <div id="stp-code-wrap" style="display:none;margin-bottom:10px;">
+      <input id="stp-code" type="text" inputmode="numeric" maxlength="6" placeholder="USER'S SET TEMP PASS CODE (6 DIGITS)" autocomplete="off"
+        style="width:100%;box-sizing:border-box;padding:10px 12px;background:#000;border:1px solid #4af;color:#4af;font-size:12px;outline:none;letter-spacing:3px;text-align:center;"/>
+      <div style="font-size:9px;color:#666;letter-spacing:1px;margin-top:5px;line-height:1.6;">The user reads this code from their own Account page. You need it to continue.</div>
+    </div>
+    <input id="set-temp-pass-input" type="text" placeholder="ENTER NEW TEMPORARY PASSWORD" autocomplete="off"
+      style="width:100%;box-sizing:border-box;padding:10px 12px;background:#000;border:1px solid #4af;color:#4af;font-size:12px;outline:none;letter-spacing:1px;margin-bottom:8px;"
+      onkeydown="if(event.key==='Enter')confirmSetTempPass()"/>
+    <div id="set-temp-pass-error" style="font-size:10px;color:#ff3f3f;min-height:16px;margin-bottom:10px;"></div>
+    <div id="set-temp-pass-success" style="display:none;font-size:11px;color:#4af;background:#001a2a;border:1px solid #4af;padding:10px;margin-bottom:12px;letter-spacing:1px;word-break:break-all;"></div>
+    <button onclick="confirmSetTempPass()" style="width:100%;padding:10px;background:#4af;color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;margin-bottom:8px;">▶ SET PASSWORD</button>
+    <button onclick="closeTempPassModal()" style="width:100%;padding:8px;background:transparent;color:#444;border:1px solid #222;font-size:10px;letter-spacing:1px;cursor:pointer;">✕ CLOSE</button>
+  </div>
+</div>
+
+<!-- ADMIN PASSWORD CONFIRM MODAL -->
+<div id="admin-pass-modal" class="modal-overlay-x">
+  <div style="border:2px solid var(--portal-green);background:#000;padding:28px;width:340px;box-shadow:0 0 20px var(--portal-green);">
+    <div style="font-size:12px;letter-spacing:3px;color:var(--portal-green);margin-bottom:6px;">🔑 CONFIRM IDENTITY</div>
+    <div style="font-size:10px;color:#444;letter-spacing:1px;margin-bottom:16px;">Enter your admin password to reveal this account's password.</div>
+    <input id="admin-pass-input" type="password" placeholder="YOUR PASSWORD" autocomplete="new-password"
+      style="width:100%;box-sizing:border-box;padding:10px 12px;background:#000;border:1px solid var(--portal-green);color:var(--portal-green);font-size:12px;outline:none;letter-spacing:1px;margin-bottom:8px;"
+      onkeydown="if(event.key==='Enter')confirmAdminPass()"/>
+    <div id="admin-pass-error" style="font-size:10px;color:#ff3f3f;min-height:16px;margin-bottom:10px;"></div>
+    <button onclick="confirmAdminPass()" style="width:100%;padding:10px;background:var(--portal-green);color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;margin-bottom:8px;">▶ CONFIRM</button>
+    <button onclick="closeAdminPassModal()" style="width:100%;padding:8px;background:transparent;color:#444;border:1px solid #222;font-size:10px;letter-spacing:1px;cursor:pointer;">✕ CANCEL</button>
+  </div>
+</div>
+
+<!-- CREATE ACCOUNT MODAL -->
+<div id="create-account-modal" class="modal-overlay-x">
+  <div style="border:2px solid var(--portal-green);background:#000;padding:28px;width:400px;max-height:90vh;overflow-y:auto;box-shadow:0 0 24px var(--portal-green);box-sizing:border-box;">
+    <div style="font-size:12px;letter-spacing:3px;color:var(--portal-green);margin-bottom:4px;">👤 CREATE ACCOUNT</div>
+    <div style="font-size:10px;color:#555;letter-spacing:1px;margin-bottom:20px;">Admin-created accounts are active immediately.</div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div>
+        <div style="font-size:10px;letter-spacing:1.5px;color:#888;margin-bottom:4px;">FULL NAME</div>
+        <input id="ca-name" type="text" placeholder="Full Name" autocomplete="off"
+          style="width:100%;box-sizing:border-box;padding:9px 12px;background:#000;border:1px solid var(--portal-green);color:var(--portal-green);font-size:12px;outline:none;letter-spacing:1px;"
+          onkeydown="if(event.key==='Enter')confirmCreateAccount()"/>
+      </div>
+      <div>
+        <div style="font-size:10px;letter-spacing:1.5px;color:#888;margin-bottom:4px;">USERNAME</div>
+        <input id="ca-username" type="text" placeholder="Username" autocomplete="off"
+          style="width:100%;box-sizing:border-box;padding:9px 12px;background:#000;border:1px solid var(--portal-green);color:var(--portal-green);font-size:12px;outline:none;letter-spacing:1px;"
+          onkeydown="if(event.key==='Enter')confirmCreateAccount()"/>
+      </div>
+      <div>
+        <div style="font-size:10px;letter-spacing:1.5px;color:#888;margin-bottom:4px;">EMAIL <span style="color:#444;">(optional)</span></div>
+        <input id="ca-email" type="email" placeholder="school@email.com" autocomplete="off"
+          style="width:100%;box-sizing:border-box;padding:9px 12px;background:#000;border:1px solid var(--portal-green);color:var(--portal-green);font-size:12px;outline:none;letter-spacing:1px;"
+          onkeydown="if(event.key==='Enter')confirmCreateAccount()"/>
+      </div>
+      <div>
+        <div style="font-size:10px;letter-spacing:1.5px;color:#888;margin-bottom:4px;">PASSWORD</div>
+        <input id="ca-password" type="password" placeholder="Password (min 5 chars)" autocomplete="new-password"
+          style="width:100%;box-sizing:border-box;padding:9px 12px;background:#000;border:1px solid var(--portal-green);color:var(--portal-green);font-size:12px;outline:none;letter-spacing:1px;"
+          onkeydown="if(event.key==='Enter')confirmCreateAccount()"/>
+      </div>
+      <div>
+        <div style="font-size:10px;letter-spacing:1.5px;color:#888;margin-bottom:4px;">ROLE / YEAR GROUP</div>
+        <select id="ca-role" onchange="onCaRoleChange()"
+          style="width:100%;box-sizing:border-box;padding:9px 12px;background:#050505;border:1px solid var(--portal-green);color:var(--portal-green);font-size:12px;outline:none;cursor:pointer;">
+          <option value="">-- SELECT --</option>
+          <option value="7">Year 7</option>
+          <option value="8">Year 8</option>
+          <option value="9">Year 9</option>
+          <option value="10">Year 10</option>
+          <option value="11">Year 11</option>
+          <option value="12">Year 12</option>
+          <option value="teacher">Teacher</option>
+          <option value="teacher_admin">Admin</option>
+          <option value="portal_admin" id="ca-opt-portal-admin">Portal - Admin</option>
+        </select>
+      </div>
+      <div>
+        <div style="font-size:10px;letter-spacing:1.5px;color:#888;margin-bottom:4px;">SCHOOL <span id="ca-school-none-note" style="color:#444;display:none;">(for an Admin role: pick a school to make a School Admin, or None for a Portal admin)</span></div>
+        <select id="ca-school"
+          style="width:100%;box-sizing:border-box;padding:9px 12px;background:#050505;border:1px solid var(--portal-green);color:var(--portal-green);font-size:12px;outline:none;cursor:pointer;">
+          <option value="">-- SELECT --</option>
+          <option value="__none__">None</option>
+        </select>
+      </div>
+    </div>
+    <div id="ca-error" style="font-size:10px;color:#ff3f3f;min-height:16px;margin-top:10px;"></div>
+    <div id="ca-success" style="display:none;font-size:11px;color:var(--portal-green);background:#001a00;border:1px solid var(--portal-green);padding:10px;margin-top:10px;letter-spacing:1px;"></div>
+    <button onclick="confirmCreateAccount()" style="width:100%;margin-top:14px;padding:11px;background:var(--portal-green);color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;">▶ CREATE ACCOUNT</button>
+    <button onclick="closeCreateAccountModal()" style="width:100%;margin-top:8px;padding:9px;background:transparent;color:#444;border:1px solid #222;font-size:10px;letter-spacing:1px;cursor:pointer;">✕ CLOSE</button>
+  </div>
+</div>
+
+<!-- VIEW AS USER MODAL (school admins: ask the user, or use their code) -->
+<div id="imp-modal" class="modal-overlay-x">
+  <div style="border:2px solid #a0f;background:#000;padding:28px;width:400px;box-shadow:0 0 20px #a0f;box-sizing:border-box;">
+    <div style="font-size:12px;letter-spacing:3px;color:#a0f;margin-bottom:4px;">VIEW ACCOUNT AS USER</div>
+    <div id="imp-for" style="font-size:10px;color:#555;letter-spacing:1px;margin-bottom:16px;"></div>
+    <div style="font-size:10px;color:#888;letter-spacing:1px;line-height:1.7;margin-bottom:14px;">Choose one: ask the user to allow it, or enter the 6-digit Impersonate code from their Account page.</div>
+
+    <div style="border:1px solid #333;padding:14px;margin-bottom:12px;">
+      <div style="font-size:10px;letter-spacing:2px;color:#a0f;margin-bottom:8px;">OPTION 1 - ASK THE USER</div>
+      <div id="imp-req-status" style="font-size:11px;color:#ccc;letter-spacing:1px;min-height:16px;margin-bottom:8px;"></div>
+      <button id="imp-req-btn" onclick="impSendRequest()" style="width:100%;padding:10px;background:transparent;color:#a0f;border:1px solid #a0f;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;">SEND REQUEST</button>
+      <button id="imp-start-req-btn" onclick="impStart('request')" style="display:none;width:100%;margin-top:8px;padding:10px;background:#a0f;color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;">START VIEWING</button>
+    </div>
+
+    <div style="border:1px solid #333;padding:14px;margin-bottom:12px;">
+      <div style="font-size:10px;letter-spacing:2px;color:#a0f;margin-bottom:8px;">OPTION 2 - USE THEIR CODE</div>
+      <input id="imp-code" type="text" inputmode="numeric" maxlength="6" placeholder="IMPERSONATE CODE (6 DIGITS)" autocomplete="off"
+        style="width:100%;box-sizing:border-box;padding:10px 12px;background:#000;border:1px solid #a0f;color:#a0f;font-size:12px;outline:none;letter-spacing:3px;text-align:center;margin-bottom:8px;"
+        onkeydown="if(event.key==='Enter')impStart('code')"/>
+      <button onclick="impStart('code')" style="width:100%;padding:10px;background:#a0f;color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;">START WITH CODE</button>
+    </div>
+
+    <div id="imp-error" style="font-size:10px;color:#ff3f3f;min-height:16px;margin-bottom:10px;letter-spacing:1px;"></div>
+    <button onclick="closeImpModal()" style="width:100%;padding:8px;background:transparent;color:#444;border:1px solid #222;font-size:10px;letter-spacing:1px;cursor:pointer;">CLOSE</button>
+  </div>
+</div>
+
+<!-- RESET CODE GENERATOR MODAL -->
+<div id="rc-gen-modal" class="modal-overlay-x">
+  <div style="border:2px solid #ffcc00;background:#000;padding:28px;width:380px;box-shadow:0 0 20px #ffcc00;box-sizing:border-box;">
+    <div style="font-size:12px;letter-spacing:3px;color:#ffcc00;margin-bottom:4px;">🔑 GENERATE RESET CODE</div>
+    <div id="rc-gen-for" style="font-size:10px;color:#555;letter-spacing:1px;margin-bottom:16px;"></div>
+    <div id="rc-code-wrap" style="display:none;margin-bottom:10px;">
+      <input id="rc-code" type="text" inputmode="numeric" maxlength="6" placeholder="USER'S RESET CODE (6 DIGITS)" autocomplete="off"
+        style="width:100%;box-sizing:border-box;padding:10px 12px;background:#000;border:1px solid #ffcc00;color:#ffcc00;font-size:12px;outline:none;letter-spacing:3px;text-align:center;"/>
+      <div style="font-size:9px;color:#666;letter-spacing:1px;margin-top:5px;line-height:1.6;">The user reads this code from their own Account page. You need it to continue.</div>
+    </div>
+    <div id="rc-gen-error" style="font-size:11px;color:#ff3f3f;min-height:16px;margin-bottom:8px;letter-spacing:1px;"></div>
+    <div id="rc-gen-result" style="display:none;font-size:12px;color:#ffcc00;background:#0a0800;border:1px solid #ffcc00;padding:14px;margin-bottom:14px;letter-spacing:1px;line-height:1.8;text-align:center;word-break:break-all;"></div>
+    <button onclick="generateResetCode()" style="width:100%;padding:11px;background:#ffcc00;color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;margin-bottom:8px;">▶ GENERATE CODE</button>
+    <button onclick="closeResetCodeModal()" style="width:100%;padding:8px;background:transparent;color:#444;border:1px solid #222;font-size:10px;letter-spacing:1px;cursor:pointer;">✕ CLOSE</button>
+  </div>
+</div>
+
+<!-- EDIT ACCOUNT MODAL (students) -->
+<div id="edit-account-modal" class="modal-overlay-x">
+  <div style="border:2px solid #3fbf3f;background:#000;padding:28px;width:400px;max-height:90vh;overflow-y:auto;box-shadow:0 0 24px #3fbf3f;box-sizing:border-box;">
+    <div style="font-size:12px;letter-spacing:3px;color:#3fbf3f;margin-bottom:4px;">✏️ EDIT ACCOUNT</div>
+    <div id="ea-for" style="font-size:10px;color:#555;letter-spacing:1px;margin-bottom:20px;"></div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div>
+        <div style="font-size:10px;letter-spacing:1.5px;color:#888;margin-bottom:4px;">FULL NAME (IRL)</div>
+        <input id="ea-name" type="text" placeholder="Full Name" autocomplete="off"
+          style="width:100%;box-sizing:border-box;padding:9px 12px;background:#000;border:1px solid #3fbf3f;color:#3fbf3f;font-size:12px;outline:none;letter-spacing:1px;"/>
+      </div>
+      <div>
+        <div style="font-size:10px;letter-spacing:1.5px;color:#888;margin-bottom:4px;">USERNAME</div>
+        <input id="ea-username" type="text" placeholder="Username" autocomplete="off"
+          style="width:100%;box-sizing:border-box;padding:9px 12px;background:#000;border:1px solid #3fbf3f;color:#3fbf3f;font-size:12px;outline:none;letter-spacing:1px;"/>
+      </div>
+      <div>
+        <div style="font-size:10px;letter-spacing:1.5px;color:#888;margin-bottom:4px;">EMAIL</div>
+        <input id="ea-email" type="email" placeholder="school@email.com" autocomplete="off"
+          style="width:100%;box-sizing:border-box;padding:9px 12px;background:#000;border:1px solid #3fbf3f;color:#3fbf3f;font-size:12px;outline:none;letter-spacing:1px;"/>
+      </div>
+      <div>
+        <div style="font-size:10px;letter-spacing:1.5px;color:#888;margin-bottom:4px;">PHOTO (PORTRAIT)</div>
+        <div style="display:flex;gap:14px;align-items:center;">
+          <div id="ea-photo" style="width:84px;height:112px;border:1px solid #3fbf3f;background:#050505;display:flex;align-items:center;justify-content:center;font-size:10px;letter-spacing:1px;color:#555;overflow:hidden;flex-shrink:0;">NO PHOTO</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <button type="button" onclick="document.getElementById('ea-file').click()" style="padding:8px 12px;background:transparent;border:1px solid #3fbf3f;color:#3fbf3f;font-size:10px;letter-spacing:1.5px;cursor:pointer;">CHOOSE PHOTO</button>
+            <button type="button" id="ea-photo-rm" onclick="eaRemovePhoto()" style="padding:8px 12px;background:transparent;border:1px solid #ff3f3f;color:#ff3f3f;font-size:10px;letter-spacing:1.5px;cursor:pointer;">REMOVE</button>
+            <input id="ea-file" type="file" accept="image/*" style="display:none" onchange="eaPickPhoto(this)"/>
+          </div>
+        </div>
+        <div style="font-size:9px;color:#444;letter-spacing:0.5px;margin-top:4px;">Shown on the roll in Classes. It is cropped to a portrait shape. Press SAVE CHANGES to keep it.</div>
+      </div>
+      <div id="ea-grade-wrap">
+        <div style="font-size:10px;letter-spacing:1.5px;color:#888;margin-bottom:4px;">GRADE / YEAR</div>
+        <select id="ea-grade"
+          style="width:100%;box-sizing:border-box;padding:9px 12px;background:#050505;border:1px solid #3fbf3f;color:#3fbf3f;font-size:12px;outline:none;cursor:pointer;">
+          <option value="7">Year 7</option>
+          <option value="8">Year 8</option>
+          <option value="9">Year 9</option>
+          <option value="10">Year 10</option>
+          <option value="11">Year 11</option>
+          <option value="12">Year 12</option>
+        </select>
+        <div style="font-size:9px;color:#444;letter-spacing:0.5px;margin-top:4px;">Sets their grade as of this year — the portal auto-advances it each year from here.</div>
+      </div>
+    </div>
+    <div id="ea-error" style="font-size:10px;color:#ff3f3f;min-height:16px;margin-top:10px;"></div>
+    <div id="ea-success" style="display:none;font-size:11px;color:#3fbf3f;background:#001a00;border:1px solid #3fbf3f;padding:10px;margin-top:10px;letter-spacing:1px;"></div>
+    <button onclick="confirmEditAccount()" style="width:100%;margin-top:14px;padding:11px;background:#3fbf3f;color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;">▶ SAVE CHANGES</button>
+    <button onclick="closeEditAccountModal()" style="width:100%;margin-top:8px;padding:9px;background:transparent;color:#444;border:1px solid #222;font-size:10px;letter-spacing:1px;cursor:pointer;">✕ CLOSE</button>
+  </div>
+</div>
+
+<!-- SUSPEND ACCOUNT MODAL -->
+<div id="suspend-modal" class="modal-overlay-x">
+  <div style="border:2px solid #ff3f3f;background:#000;padding:28px;width:400px;max-height:90vh;overflow-y:auto;box-shadow:0 0 24px #ff3f3f;box-sizing:border-box;">
+    <div style="font-size:12px;letter-spacing:3px;color:#ff3f3f;margin-bottom:4px;">⛔ SUSPEND</div>
+    <div id="sm-for" style="font-size:10px;color:#555;letter-spacing:1px;margin-bottom:20px;"></div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div>
+        <div style="font-size:10px;letter-spacing:1.5px;color:#888;margin-bottom:4px;">SUSPENSION REASON</div>
+        <input id="sm-reason" type="text" placeholder="Reason for suspension" autocomplete="off"
+          style="width:100%;box-sizing:border-box;padding:9px 12px;background:#000;border:1px solid #ff3f3f;color:#ff3f3f;font-size:12px;outline:none;letter-spacing:1px;"/>
+      </div>
+      <div>
+        <div style="font-size:10px;letter-spacing:1.5px;color:#888;margin-bottom:4px;">ALLOW BACK</div>
+        <div style="display:flex;gap:8px;">
+          <input id="sm-until" type="date"
+            style="flex:1;box-sizing:border-box;padding:9px 12px;background:#050505;border:1px solid #ff3f3f;color:#ff3f3f;font-size:12px;outline:none;cursor:pointer;color-scheme:dark;"/>
+          <input id="sm-until-time" type="time" value="00:00"
+            style="width:110px;box-sizing:border-box;padding:9px 12px;background:#050505;border:1px solid #ff3f3f;color:#ff3f3f;font-size:12px;outline:none;cursor:pointer;color-scheme:dark;"/>
+        </div>
+        <div style="font-size:9px;color:#444;letter-spacing:0.5px;margin-top:4px;">Suspension automatically lifts at this date and time. Leave the date blank to suspend indefinitely until manually lifted.</div>
+      </div>
+    </div>
+    <div id="sm-error" style="font-size:10px;color:#ff3f3f;min-height:16px;margin-top:10px;"></div>
+    <div id="sm-success" style="display:none;font-size:11px;color:#3fbf3f;background:#001a00;border:1px solid #3fbf3f;padding:10px;margin-top:10px;letter-spacing:1px;"></div>
+    <button onclick="confirmSuspend()" style="width:100%;margin-top:14px;padding:11px;background:#ff3f3f;color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:2px;cursor:pointer;">⛔ SUSPEND ACCOUNT</button>
+    <button id="sm-lift-btn" onclick="confirmLiftSuspension()" style="display:none;width:100%;margin-top:8px;padding:9px;background:transparent;color:#3fbf3f;border:1px solid #3fbf3f;font-size:10px;letter-spacing:1px;cursor:pointer;">✓ LIFT SUSPENSION NOW</button>
+    <button onclick="closeSuspendModal()" style="width:100%;margin-top:8px;padding:9px;background:transparent;color:#444;border:1px solid #222;font-size:10px;letter-spacing:1px;cursor:pointer;">✕ CLOSE</button>
+  </div>
+</div>
+
+<!-- Hidden container — section fragments render their content here via portalLoadFragment -->
+<div id="section-init" style="display:none;"></div>
+
+<script>
+'use strict';
+
+let currentUser = '', isAdmin = false, isTeacher = false;
+
+function togglePanel(panelId) {
+    const panel = document.getElementById(panelId);
+    const handle = document.getElementById(panelId + '-handle');
+    if (!panel) return;
+    const collapsed = panel.classList.toggle('panel-collapsed');
+    if (handle) handle.textContent = collapsed ? '›' : '‹';
+}
+let _accountsCache = null;
+let activeSection = 'system';
+
+// ── SHARED UTILITIES (used across multiple section fragments) ────────────────
+function safeArray(v) { return Array.isArray(v) ? v : []; }
+function sanitizeSearch(s) { return String(s).replace(/[<>"'`\\]/g, '').toLowerCase().trim().slice(0, 100); }
+
+function getComputedGrade(a) {
+    if (!a || a.role === 'teacher') return null;
+    if (!a.initial_grade || !a.grade_year) return null;
+    const g = a.initial_grade + (new Date().getFullYear() - a.grade_year);
+    if (g > 12) return 'graduated';
+    return Math.min(g, 12);
+}
+function getRoleBadge(e) {
+    const access = safeArray(e.access);
+    if (access.includes('Admin')) return '<span style="color:#ffcc00;font-size:10px;letter-spacing:1px;border:1px solid #ffcc00;padding:1px 6px;margin-left:8px;">ADMIN</span>';
+    if (e.role === 'teacher') return '<span style="color:#3fbf3f;font-size:10px;letter-spacing:1px;border:1px solid #3fbf3f;padding:1px 6px;margin-left:8px;">TEACHER</span>';
+    const g = getComputedGrade(e);
+    if (g === 'graduated') return '<span style="color:#6fdc6f;font-size:10px;letter-spacing:1px;border:1px solid #6fdc6f;padding:1px 6px;margin-left:8px;">GRADUATED</span>';
+    if (g) return `<span style="color:#6fdc6f;font-size:10px;letter-spacing:1px;border:1px solid #555;padding:1px 6px;margin-left:8px;">YEAR ${g}</span>`;
+    return '<span style="color:#888;font-size:10px;letter-spacing:1px;border:1px solid #555;padding:1px 6px;margin-left:8px;">STUDENT</span>';
+}
+// ── SERVER-SIDE ADMIN ACTIONS ────────────────────────────────────────────────
+// Every privileged operation below used to write straight to Supabase with
+// the public anon key — meaning the only thing stopping a non-admin from
+// doing the exact same thing was that this page's JS chose not to show them
+// the button. This calls api/admin-action.js instead, which re-verifies the
+// session token server-side against the real accounts table before doing
+// anything, using a service-role key that never reaches the browser.
+async function _adminAction(action, params) {
+    // The session credential is an HttpOnly cookie the browser attaches
+    // automatically; page scripts cannot read it, which is what stops an
+    // injected script stealing it. A 401 below means it is gone or expired.
+    try {
+        const r = await fetch('/api/admin-action', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-Portal-CSRF': (window.portalReadCsrf ? window.portalReadCsrf() : '') },
+            body: JSON.stringify({ action, params: params || {} })
+        });
+        return await r.json();
+    } catch (e) {
+        return { success: false, error: 'Could not reach the server. Check your connection and try again.' };
+    }
+}
+function isSpecialAccount(e) { return (e.name && e.name.toLowerCase() === 'test') || (e.username && e.username.toLowerCase() === 'test'); }
+function _debounce(fn, delay) { var t; return function () { var a = arguments, c = this; clearTimeout(t); t = setTimeout(function () { fn.apply(c, a); }, delay); }; }
+
+async function getAccountsCached(force) {
+    if (_accountsCache && !force) return _accountsCache;
+    // Was dbGetAccounts() (the public 'accounts.directory' op), whose field
+    // set deliberately excludes access/is_superadmin for privacy reasons —
+    // fine for a public lookup, wrong for this page, which is admin-gated
+    // already and needs the real fields to tell who else is an admin. That
+    // gap is why so much of this file fell back to checking for the literal
+    // username 'restricted' instead: it was the only admin signal actually
+    // present in the data it had.
+    _accountsCache = await dbGetAllAccountsAdmin();
+    return _accountsCache;
+}
+
+// ── SHARED ACCOUNT LIST RENDERING (students/teachers sections both use this) ──
+function renderAccountList(subset, listEl, isTeacherList = false) {
+    listEl.innerHTML = '';
+    subset = subset.filter(e => !e.is_superadmin);
+    subset.forEach(entry => {
+        entry.access = safeArray(entry.access);
+        entry.favorite = entry.favorite === true;
+        entry.hidden = entry.hidden !== false;
+        const special = isSpecialAccount(entry);
+        const canDelete = !entry.favorite || special;
+        const g = getComputedGrade(entry);
+        const gd = entry.role === 'teacher' ? '🏫 Teacher' : g === 'graduated' ? '🎓 Graduated' : `📚 Year ${g || entry.initial_grade || '?'}`;
+        const div = document.createElement('div');
+        div.className = 'account-item' + (special ? ' special-account' : '');
+        div.innerHTML = `
+            <div class="account-info-top">
+                <div><b>Name:</b> ${portalEscape(entry.name)} ${getRoleBadge(entry)}</div>
+                <div><b>Username:</b> ${portalEscape(entry.username)}</div>
+                <div><b>Email:</b> ${portalEscape(entry.email || '—')}</div>
+                <div><b>School:</b> ${portalEscape(entry.school ? portalSchoolLabel(entry.school) : '—')}</div>
+                <div><b>Role:</b> ${gd}</div>
+                <div><b>Access:</b> ${portalEscape(entry.access.filter(a => a !== 'Hacks').join(', ') || 'None')}</div>
+                ${entry.last_login ? `<div style="font-size:10px;color:#555;margin-top:2px;">Last login: ${new Date(entry.last_login).toLocaleString('en-AU', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}` + (entry.login_streak > 1 ? ` &nbsp;·&nbsp; 🔥 ${entry.login_streak}-day streak` : '') + `</div>` : ''}
+            </div>
+            <div class="account-controls-stack">
+                <div class="account-controls-row commands-row">
+                    <button class="admin-btn" style="border-color:#4af;color:#4af;" onclick="openSetTempPass('${entry.username}')">🔐 SET TEMP PASS</button>
+                    <button class="admin-btn" style="border-color:#a0f;color:#a0f;" onclick="impersonate('${entry.username}')">👤 IMPERSONATE</button>
+                    <button class="admin-btn" style="border-color:#ffcc00;color:#ffcc00;" onclick="openResetCodeModal('${entry.username}')">🔑 GEN RESET CODE</button>
+                    <button class="admin-btn" style="border-color:#6fdc6f;color:#6fdc6f;" onclick="viewUserHistory('${entry.username}')">📋 LOGIN HISTORY</button>
+                    <button class="admin-btn" style="border-color:#3fbf3f;color:#3fbf3f;" onclick="openEditAccountModal('${entry.username}')">✏️ EDIT</button>
+                    <button class="admin-btn delete ${canDelete ? '' : 'disabled'}" onclick="${canDelete ? `DG81aSQHqN('${entry.username}')` : ''}">DELETE</button>
+                </div>
+            </div>`;
+        listEl.appendChild(div);
+    });
+}
+
+function makeAccessBtn(entry, role, prefix = '') {
+    const active = entry.access.includes(role);
+    if (entry.is_superadmin && role === 'Admin')
+        return `<button class="access-btn access-on" style="opacity:0.5;cursor:not-allowed;" title="Always Admin">🔒 Admin</button>`;
+    return `<button class="access-btn ${active ? 'access-on' : 'access-off'}" onclick="cXye4JSnE2('${entry.username}','${role}')">${prefix ? prefix + ' ' : ''}${role}</button>`;
+}
+
+async function UEeVVhDIq2(username) {
+    const resp = await _adminAction('toggle_favorite', { username });
+    if (!resp.success) { portalToast(resp.error || 'Could not update.'); return; }
+    refreshActiveSection();
+}
+async function cXye4JSnE2(username, role) {
+    const acc = (_accountsCache || []).find(a => a.username === username);
+    if (acc && acc.is_superadmin && role === 'Admin') return;
+    const resp = await _adminAction('toggle_access', { username, role });
+    if (!resp.success) { portalToast(resp.error || 'Could not update access.'); return; }
+    _accountsCache = null;
+    if (role === 'Admin') await syncAdminsGroupMembership();
+    refreshActiveSection();
+}
+
+// ── DELETE ACCOUNT (shared across students/teachers/violations sections) ─────
+async function DG81aSQHqN(username) {
+    if (!await portalConfirm(`Delete account "${username}"?`)) return;
+    const resp = await _adminAction('delete_account', { username });
+    if (!resp.success) { portalToast(resp.error || 'Could not delete account.'); return; }
+    _accountsCache = null;
+    refreshActiveSection();
+}
+
+// Keeps the permanent "Admins" system chat's membership in sync with
+// whoever currently has Admin access (or is Restricted). Full resync each
+// call rather than incremental add/remove — simpler and self-healing, safe
+// to call from anywhere access might have changed.
+async function syncAdminsGroupMembership() {
+    const all = await getAccountsCached(true);
+    const adminUsernames = all
+        .filter(a => (Array.isArray(a.access) && a.access.includes('Admin')) || a.is_superadmin)
+        .map(a => a.username);
+    if (!adminUsernames.some(u => u.toLowerCase() === 'portalhelp')) adminUsernames.push('PortalHelp');
+    const groups = await dbGetAllGroups();
+    let g = groups.find(x => x.id === 'permanent_admins');
+    if (!g) {
+        g = { id: 'permanent_admins', name: 'Admins', members: [], created_by: 'PortalHelp', created: Date.now(), deleted: false, permanent: true, group_type: 'admins' };
+        await dbCreateGroup(g);
+        g.members = [];
+    } else if (g.created_by !== 'PortalHelp') {
+        await dbUpdateGroup('permanent_admins', { created_by: 'PortalHelp' });
+    }
+    const current = (g.members || []).map(m => m.toLowerCase());
+    const target = adminUsernames.map(m => m.toLowerCase());
+    const sameSet = current.length === target.length && current.every(u => target.includes(u));
+    if (!sameSet) {
+        await dbUpdateGroup('permanent_admins', { members: adminUsernames });
+    }
+}
+
+async function ensureSystemGroups(username) {
+    const user = await dbGetAccount(username);
+    const isTeacherAcc = user && user.role === 'teacher';
+    const allGroups = await dbGetAllGroups();
+    async function ensure(id, name, gtype) {
+        let g = allGroups.find(x => x.id === id);
+        if (!g) { g = { id, name, members: [], created_by: 'PortalHelp', created: Date.now(), deleted: false, permanent: true, group_type: gtype }; await dbCreateGroup(g); }
+        else if (g.created_by !== 'PortalHelp') { await dbUpdateGroup(id, { created_by: 'PortalHelp' }); g.created_by = 'PortalHelp'; }
+        return g;
+    }
+    const welcome = await ensure('permanent_welcome', 'Welcome', 'all');
+    if (!(welcome.members || []).map(x => x.toLowerCase()).includes(username.toLowerCase())) {
+        welcome.members = [...(welcome.members || []), username];
+        await dbUpdateGroup('permanent_welcome', { members: welcome.members });
+    }
+    // Ensure the superadmin account is always in the Welcome group. Used to
+    // hardcode the literal username 'restricted' — broke the moment that
+    // account was renamed. Looked up dynamically now so a future rename
+    // doesn't silently drop this again.
+    const superAdminAcc = (await getAccountsCached()).find(a => a.is_superadmin);
+    if (superAdminAcc && !(welcome.members || []).map(x => x.toLowerCase()).includes(superAdminAcc.username.toLowerCase())) {
+        welcome.members = [...(welcome.members || []), superAdminAcc.username];
+        await dbUpdateGroup('permanent_welcome', { members: welcome.members });
+    }
+    // PortalHelp owns all 4 permanent chats but is deliberately kept out of
+    // Teachers — sits in Welcome/Students/Admins only.
+    if (!(welcome.members || []).map(x => x.toLowerCase()).includes('portalhelp')) {
+        welcome.members = [...(welcome.members || []), 'PortalHelp'];
+        await dbUpdateGroup('permanent_welcome', { members: welcome.members });
+    }
+    const studGrp = await ensure('permanent_students', 'Students', 'students');
+    if (!isTeacherAcc && !(studGrp.members || []).map(x => x.toLowerCase()).includes(username.toLowerCase())) {
+        studGrp.members = [...(studGrp.members || []), username];
+        await dbUpdateGroup('permanent_students', { members: studGrp.members });
+    }
+    if (!(studGrp.members || []).map(x => x.toLowerCase()).includes('portalhelp')) {
+        studGrp.members = [...(studGrp.members || []), 'PortalHelp'];
+        await dbUpdateGroup('permanent_students', { members: studGrp.members });
+    }
+    // Teachers is intentionally the one permanent chat PortalHelp is NEVER
+    // added to as a member — it still owns the group (created_by), it just
+    // can't see the conversation.
+    const teachGrp = await ensure('permanent_teachers', 'Teachers', 'teachers');
+    if (isTeacherAcc && !(teachGrp.members || []).map(x => x.toLowerCase()).includes(username.toLowerCase())) {
+        teachGrp.members = [...(teachGrp.members || []), username];
+        await dbUpdateGroup('permanent_teachers', { members: teachGrp.members });
+    }
+    if ((teachGrp.members || []).map(x => x.toLowerCase()).includes('portalhelp')) {
+        await dbUpdateGroup('permanent_teachers', { members: teachGrp.members.filter(m => m.toLowerCase() !== 'portalhelp') });
+    }
+    await syncAdminsGroupMembership();
+}
+
+function toggleSection(listId, btnId) {
+    const list = document.getElementById(listId), btn = document.getElementById(btnId);
+    if (!list || !btn) return;
+    const hidden = list.style.display === 'none';
+    list.style.display = hidden ? '' : 'none';
+    btn.innerText = hidden ? '▲ HIDE' : '▼ SHOW';
+}
+var _debouncedLoad = null; // assigned by the students/teachers fragment once it defines Pgyv1plBAr
+
+// ── ADMIN PASSWORD REVEAL (used by students section to unhide passwords) ─────
+let _pendingRevealUsername = null;
+let _adminPassVerified = false;
+function requestPassReveal(username) {
+    _pendingRevealUsername = username;
+    if (_adminPassVerified) { _doRevealPass(username); return; }
+    document.getElementById('admin-pass-input').value = '';
+    document.getElementById('admin-pass-error').innerText = '';
+    document.getElementById('admin-pass-modal').style.display = 'flex';
+    setTimeout(() => document.getElementById('admin-pass-input').focus(), 50);
+}
+async function confirmAdminPass() {
+    const pw = document.getElementById('admin-pass-input').value;
+    if (!pw) { document.getElementById('admin-pass-error').innerText = 'Enter your password.'; return; }
+    const adminUser = localStorage.getItem('loggedInUser');
+    // Re-verifies your own password the same real way login does — no
+    // hash is ever read or compared here in the browser.
+    let resp;
+    try {
+        const r = await fetch('/api/login', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-Portal-CSRF': (window.portalReadCsrf ? window.portalReadCsrf() : '') },
+            body: JSON.stringify({ username: adminUser, password: pw })
+        });
+        resp = await r.json();
+    } catch (e) {
+        document.getElementById('admin-pass-error').innerText = 'Could not reach the server. Try again.';
+        return;
+    }
+    if (!resp || !resp.success) { document.getElementById('admin-pass-error').innerText = 'Incorrect password.'; return; }
+    // A fresh session token was just issued by that re-login — keep it current.
+    _adminPassVerified = true;
+    closeAdminPassModal();
+    _doRevealPass(_pendingRevealUsername);
+}
+function closeAdminPassModal() {
+    document.getElementById('admin-pass-modal').style.display = 'none';
+    document.getElementById('admin-pass-input').value = '';
+    document.getElementById('admin-pass-error').innerText = '';
+}
+async function _doRevealPass(username) {
+    const resp = await _adminAction('reveal_toggle', { username });
+    if (!resp.success) { portalToast(resp.error || 'Could not update.'); return; }
+    refreshActiveSection();
+}
+
+// ── SET TEMP PASSWORD (used by students section) ─────────────────────────────
+let _tempPassTarget = null;
+function openSetTempPass(username) {
+    _tempPassTarget = username;
+    document.getElementById('set-temp-pass-input').value = '';
+    document.getElementById('set-temp-pass-error').innerText = '';
+    document.getElementById('set-temp-pass-success').style.display = 'none';
+    document.getElementById('set-temp-pass-for').innerText = 'Account: ' + username;
+    // School admins must also give the user's own Set Temp Pass code.
+    document.getElementById('stp-code-wrap').style.display = window._portalSchoolAdmin ? 'block' : 'none';
+    document.getElementById('stp-code').value = '';
+    document.getElementById('set-temp-pass-modal').style.display = 'flex';
+    setTimeout(() => document.getElementById(window._portalSchoolAdmin ? 'stp-code' : 'set-temp-pass-input').focus(), 50);
+}
+async function confirmSetTempPass() {
+    const pw = document.getElementById('set-temp-pass-input').value.trim();
+    const errEl = document.getElementById('set-temp-pass-error');
+    const successEl = document.getElementById('set-temp-pass-success');
+    if (!pw) { errEl.innerText = 'Enter a password.'; return; }
+    if (pw.length < 4) { errEl.innerText = 'Must be at least 4 characters.'; return; }
+    const params = { username: _tempPassTarget, password: pw };
+    if (window._portalSchoolAdmin) {
+        const code = document.getElementById('stp-code').value.trim();
+        if (!/^[0-9]{6}$/.test(code)) { errEl.innerText = "Enter the user's 6-digit code."; return; }
+        params.code = code;
+    }
+    errEl.innerText = 'Saving...';
+    const resp = await _adminAction('set_temp_password', params);
+    if (resp.success) {
+        errEl.innerText = '';
+        successEl.style.display = 'block';
+        successEl.innerHTML = `✓ Password set for <b>${portalEscape(_tempPassTarget)}</b><br><br>Temp password: <b style="color:#fff;font-size:13px;">${portalEscape(pw)}</b><br><br><span style="color:#555;font-size:9px;">Tell them this password. They can change it from their home page.</span>`;
+        document.getElementById('set-temp-pass-input').value = '';
+        refreshActiveSection();
+    } else {
+        errEl.innerText = resp.error || 'Failed to update password. Try again.';
+    }
+}
+function closeTempPassModal() {
+    document.getElementById('set-temp-pass-modal').style.display = 'none';
+    _tempPassTarget = null;
+}
+
+// ── IMPERSONATE (used by students/teachers sections) ──────────────────────────
+let _impTarget = null, _impRequestId = null, _impTimer = null;
+function closeImpModal() { clearInterval(_impTimer); document.getElementById('imp-modal').style.display = 'none'; _impTarget = null; }
+function _impShow(status, expiresAt) {
+    const st = document.getElementById('imp-req-status'), send = document.getElementById('imp-req-btn'), go = document.getElementById('imp-start-req-btn');
+    send.style.display = ''; go.style.display = 'none';
+    const text = { pending: 'Waiting for the user to answer. They see it under Notifications.', denied: 'The user denied the request.', expired: 'The last request expired.', none: 'No request sent yet.', used: 'The last request was already used.' };
+    if (status === 'allowed') { st.innerText = 'The user allowed it. You can start now.'; send.style.display = 'none'; go.style.display = ''; }
+    else { st.innerText = text[status] || ''; if (status === 'pending') send.style.display = 'none'; }
+}
+async function _impPoll() {
+    if (!_impTarget) return;
+    const r = await _adminAction('impersonation_request_status', { username: _impTarget });
+    if (r && r.success) { _impRequestId = r.requestId || null; _impShow(r.status); if (r.status === 'allowed') clearInterval(_impTimer); }
+}
+async function impSendRequest() {
+    const err = document.getElementById('imp-error'); err.innerText = '';
+    const r = await _adminAction('request_impersonation', { username: _impTarget });
+    if (!r.success) { err.innerText = r.error || 'Could not send the request.'; return; }
+    _impRequestId = r.requestId; _impShow('pending');
+    clearInterval(_impTimer); _impTimer = setInterval(_impPoll, 5000);
+}
+async function impStart(how) {
+    const err = document.getElementById('imp-error'); err.innerText = '';
+    const params = { username: _impTarget };
+    if (how === 'request') params.requestId = _impRequestId;
+    else {
+        const code = document.getElementById('imp-code').value.trim();
+        if (!/^[0-9]{6}$/.test(code)) { err.innerText = "Enter the user's 6-digit Impersonate code."; return; }
+        params.code = code;
+    }
+    const resp = await _adminAction('impersonate', params);
+    if (!resp.success) { err.innerText = resp.error || 'Could not start.'; return; }
+    localStorage.setItem('_impersonating', '1');
+    localStorage.setItem('loggedInUser', _impTarget);
+    window.location.replace('home.html');
+}
+async function impersonate(username) {
+    if (window._portalSchoolAdmin) {
+        _impTarget = username; _impRequestId = null;
+        document.getElementById('imp-for').innerText = 'Account: ' + username;
+        document.getElementById('imp-code').value = ''; document.getElementById('imp-error').innerText = '';
+        document.getElementById('imp-modal').style.display = 'flex';
+        _impShow('none'); await _impPoll();
+        clearInterval(_impTimer); _impTimer = setInterval(_impPoll, 5000);
+        return;
+    }
+    if (!await portalConfirm('Log in as "' + username + '"?\n\nYour admin session is saved — clicking LOGOUT from any page will return you here.')) return;
+    // Server issues a REAL session token for the target account (the same
+    // way an actual login does) after verifying you're really an admin —
+    // this used to just fabricate a fake token client-side, which meant
+    // anyone could grant themselves this exact "logged in as anyone" state
+    // by typing a few lines into their browser console, admin or not.
+    const resp = await _adminAction('impersonate', { username });
+    if (!resp.success) { portalToast(resp.error || 'Could not impersonate that account.'); return; }
+
+    // The server has already swapped the session cookie to the impersonation
+    // session and recorded, server-side, which admin session it came from.
+    //
+    // Nothing about the admin's own session is stashed here. The previous
+    // version wrote the ADMIN'S SESSION TOKEN into localStorage under
+    // _imp_admin_token so the "return to admin" button could put it back —
+    // which left the single most valuable credential on the site sitting in
+    // readable storage for the whole impersonation, and meant anyone could
+    // fabricate the same localStorage state to "return" as an admin.
+    localStorage.setItem('_impersonating', '1');
+    localStorage.setItem('loggedInUser', username);
+    window.location.replace('home.html');
+}
+
+// ── SUSPEND ACCOUNT ────────────────────────────────────────────────────────────
+let _suspendTarget = null;
+function _localDateInputValue(d) {
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function _localTimeInputValue(d) {
+    return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+async function openSuspendModal(username) {
+    const acc = await dbGetAccount(username);
+    if (!acc) return;
+    _suspendTarget = username;
+    document.getElementById('sm-for').innerText = 'Account: ' + username;
+    document.getElementById('sm-reason').value = acc.suspend_reason || '';
+    if (acc.suspend_until) {
+        const d = new Date(acc.suspend_until);
+        document.getElementById('sm-until').value = _localDateInputValue(d);
+        document.getElementById('sm-until-time').value = _localTimeInputValue(d);
+    } else {
+        document.getElementById('sm-until').value = '';
+        document.getElementById('sm-until-time').value = '00:00';
+    }
+    document.getElementById('sm-error').innerText = '';
+    document.getElementById('sm-success').style.display = 'none';
+    document.getElementById('sm-lift-btn').style.display = acc.suspended ? 'block' : 'none';
+    document.getElementById('suspend-modal').style.display = 'flex';
+    setTimeout(() => document.getElementById('sm-reason').focus(), 80);
+}
+function closeSuspendModal() {
+    document.getElementById('suspend-modal').style.display = 'none';
+    _suspendTarget = null;
+}
+async function confirmSuspend() {
+    if (!_suspendTarget) return;
+    const _suspendTargetAcc = (_accountsCache || []).find(a => a.username === _suspendTarget);
+    if (_suspendTargetAcc && _suspendTargetAcc.is_superadmin) {
+        document.getElementById('sm-error').innerText = 'This account is the superadmin account and cannot be suspended.';
+        return;
+    }
+    const errEl = document.getElementById('sm-error');
+    const sucEl = document.getElementById('sm-success');
+    errEl.innerText = ''; sucEl.style.display = 'none';
+
+    const reason = document.getElementById('sm-reason').value.trim();
+    const untilDateStr = document.getElementById('sm-until').value;
+    const untilTimeStr = document.getElementById('sm-until-time').value || '00:00';
+    if (!reason) { errEl.innerText = 'A suspension reason is required.'; return; }
+
+    const suspendUntil = untilDateStr ? new Date(untilDateStr + 'T' + untilTimeStr + ':00').getTime() : null;
+    if (suspendUntil && suspendUntil <= Date.now()) { errEl.innerText = '"Allow back" must be a future date and time.'; return; }
+
+    errEl.innerText = 'Saving...';
+    const resp = await _adminAction('suspend', { username: _suspendTarget, reason, suspendUntil });
+    if (!resp.success) { errEl.innerText = resp.error || 'Failed to save. Try again.'; return; }
+
+    errEl.innerText = '';
+    sucEl.innerText = '✓ Account suspended' + (suspendUntil ? ' until ' + new Date(suspendUntil).toLocaleString('en-AU', {day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}) : ' indefinitely') + '.';
+    sucEl.style.display = 'block';
+    document.getElementById('sm-lift-btn').style.display = 'block';
+    _accountsCache = null;
+    refreshActiveSection();
+}
+async function confirmLiftSuspension() {
+    if (!_suspendTarget) return;
+    const errEl = document.getElementById('sm-error');
+    errEl.innerText = 'Saving...';
+    const resp = await _adminAction('lift_suspension', { username: _suspendTarget });
+    if (!resp.success) { errEl.innerText = resp.error || 'Failed to save. Try again.'; return; }
+    errEl.innerText = '';
+    document.getElementById('sm-success').innerText = '✓ Suspension lifted.';
+    document.getElementById('sm-success').style.display = 'block';
+    document.getElementById('sm-lift-btn').style.display = 'none';
+    _accountsCache = null;
+    refreshActiveSection();
+}
+
+// ── RESET CODE GENERATOR (used by students section + reset_codes section) ────
+let _resetCodeTarget = null;
+function openResetCodeModal(username) {
+    _resetCodeTarget = username;
+    document.getElementById('rc-gen-for').innerText = 'Account: ' + username;
+    document.getElementById('rc-gen-result').style.display = 'none';
+    document.getElementById('rc-gen-result').innerText = '';
+    document.getElementById('rc-gen-error').innerText = '';
+    document.getElementById('rc-code-wrap').style.display = window._portalSchoolAdmin ? 'block' : 'none';
+    document.getElementById('rc-code').value = '';
+    document.getElementById('rc-gen-modal').style.display = 'flex';
+}
+function closeResetCodeModal() {
+    document.getElementById('rc-gen-modal').style.display = 'none';
+    _resetCodeTarget = null;
+}
+async function generateResetCode() {
+    if (!_resetCodeTarget) return;
+    const errEl = document.getElementById('rc-gen-error');
+    const resEl = document.getElementById('rc-gen-result');
+    const rcParams = { username: _resetCodeTarget };
+    if (window._portalSchoolAdmin) {
+        const code = document.getElementById('rc-code').value.trim();
+        if (!/^[0-9]{6}$/.test(code)) { errEl.innerText = "Enter the user's 6-digit code."; return; }
+        rcParams.code = code;
+    }
+    errEl.innerText = 'Generating...';
+    const resp = await _adminAction('generate_reset_code', rcParams);
+    if (!resp.success) { errEl.innerText = resp.error || 'Failed to generate code.'; return; }
+    errEl.innerText = '';
+    resEl.innerHTML = `Reset code for <b>${portalEscape(_resetCodeTarget)}</b>:<br><br>
+        <span style="font-size:22px;letter-spacing:6px;color:var(--portal-green);font-family:monospace;">${resp.code}</span><br><br>
+        <span style="color:#555;font-size:10px;">Expires in 24 hours. Give this to the user — they enter it on the login page via "Forgot Password → Use Reset Code".</span>`;
+    resEl.style.display = 'block';
+}
+
+// ── CREATE ACCOUNT (used by the ACCOUNTS page's "NEW ACCOUNT" button) ─────
+function openCreateAccountModal() {
+    ['ca-name', 'ca-username', 'ca-email', 'ca-password'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('ca-role').value = '';
+    (function () {   // only schools that actually exist on Portal
+        var sel = document.getElementById('ca-school');
+        sel.innerHTML = '<option value="">-- SELECT --</option><option value="__none__">None</option>';
+        getAccountsCached().then(function (all) {
+            var seen = {}; (all || []).forEach(function (a) { if (a.school && a.school !== '__none__' && !seen[a.school]) { seen[a.school] = 1; } });
+            Object.keys(seen).sort().forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = portalSchoolLabel(k); sel.appendChild(o); });
+            if (window._portalSchoolAdmin) { if (!seen[window._portalSchoolAdmin]) { var o2 = document.createElement('option'); o2.value = window._portalSchoolAdmin; o2.textContent = portalSchoolLabel(window._portalSchoolAdmin); sel.appendChild(o2); } sel.value = window._portalSchoolAdmin; }
+            else { var on = document.createElement('option'); on.value = '__new__'; on.textContent = '+ New school...'; sel.appendChild(on); }
+        }).catch(function () {});
+        sel.onchange = async function () {
+            if (sel.value !== '__new__') return;
+            var n = (await portalPrompt('Name of the new school (letters and numbers):') || '').trim().replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+            if (!n) { sel.value = ''; return; }
+            var ex = [].slice.call(sel.options).find(function (o) { return o.value.toLowerCase() === n.toLowerCase(); });
+            if (!ex) { ex = document.createElement('option'); ex.value = n; ex.textContent = n.replace(/_/g, ' '); sel.insertBefore(ex, sel.querySelector('option[value="__new__"]')); }
+            sel.value = ex.value;
+        };
+    })();
+    document.getElementById('ca-school').value = ''; document.getElementById('ca-school').disabled = false;
+    document.getElementById('ca-school-none-note').style.display = 'none';
+    document.getElementById('ca-error').innerText = '';
+    document.getElementById('ca-success').style.display = 'none';
+    if (window._portalSchoolAdmin) {
+        // School admins create accounts for their own school only, and never admins.
+        var _sel = document.getElementById('ca-school');
+        _sel.value = window._portalSchoolAdmin; _sel.disabled = true;
+        [].slice.call(document.getElementById('ca-role').options).forEach(function (o) { if (o.value === 'student_admin' || (o.value === 'teacher_admin' && !window._portalIsMainAdmin)) o.style.display = 'none'; });
+    }
+    // Only Portal (the superadmin) may create a Portal - Admin.
+    var _pa = document.getElementById('ca-opt-portal-admin'); if (_pa) { _pa.hidden = !window._portalIsSuper; _pa.disabled = !window._portalIsSuper; }
+    document.getElementById('create-account-modal').style.display = 'flex';
+    setTimeout(() => document.getElementById('ca-name').focus(), 80);
+}
+function closeCreateAccountModal() { document.getElementById('create-account-modal').style.display = 'none'; }
+
+function onCaRoleChange() {
+    const roleVal = document.getElementById('ca-role').value;
+    const isAdminRole = roleVal === 'student_admin' || roleVal === 'teacher_admin';
+    document.getElementById('ca-school-none-note').style.display = 'none';
+    // Portal - Admin has no school: lock the school box to None.
+    var sel = document.getElementById('ca-school');
+    if (!window._portalSchoolAdmin) { if (roleVal === 'portal_admin') { sel.value = '__none__'; sel.disabled = true; } else { sel.disabled = false; if (sel.value === '__none__' && isAdminRole) sel.value = ''; } }
+}
+
+async function confirmCreateAccount() {
+    const name = document.getElementById('ca-name').value.trim();
+    const username = document.getElementById('ca-username').value.trim();
+    const email = document.getElementById('ca-email').value.trim();
+    const password = document.getElementById('ca-password').value.trim();
+    const roleVal = document.getElementById('ca-role').value;
+    const schoolVal = document.getElementById('ca-school').value;
+    const errEl = document.getElementById('ca-error');
+    const sucEl = document.getElementById('ca-success');
+    errEl.innerText = ''; sucEl.style.display = 'none';
+    if (!name) { errEl.innerText = 'Full name is required.'; return; }
+    if (!username) { errEl.innerText = 'Username is required.'; return; }
+    if (username.length < 3) { errEl.innerText = 'Username must be at least 3 characters.'; return; }
+    if (!/^[a-zA-Z0-9_!.]+$/.test(username)) { errEl.innerText = 'Username: letters, numbers, _ ! . only.'; return; }
+    if (!password || password.length < 5) { errEl.innerText = 'Password must be at least 5 characters.'; return; }
+    if (!roleVal) { errEl.innerText = 'Please select a role / year group.'; return; }
+    const isStudentAdmin = roleVal === 'student_admin';
+    const isTeacherAdmin = roleVal === 'teacher_admin';
+    const isPortalAdmin = roleVal === 'portal_admin';
+    const isAdminRole = isStudentAdmin || isTeacherAdmin || isPortalAdmin;
+    if (!schoolVal) { errEl.innerText = 'Please select a school.'; return; }
+    if (isTeacherAdmin && schoolVal === '__none__') { errEl.innerText = 'An Admin account needs a school. Use Portal - Admin for one without a school.'; return; }
+    errEl.innerText = 'Creating account...';
+
+    // Validation, password hashing, and the actual insert now all happen
+    // server-side — this used to hash the password with the old weak
+    // scheme and write directly with the anon key, meaning anyone (not
+    // just an admin) could have inserted a brand-new, already-Admin
+    // account directly, bypassing this UI and the registration flow
+    // entirely.
+    const resp = await _adminAction('create_account', { username, name, email, password, role: roleVal, school: schoolVal });
+    if (!resp.success) { errEl.innerText = resp.error || 'Account creation failed. Please try again.'; return; }
+
+    const isTeacherRole = resp.isTeacherRole;
+
+    const _skipGroups = !!window._portalSchoolAdmin;   // server adds school admins' new accounts to the shared groups
+    async function _ensureGroup(id, gname, gtype) {
+        let g = (await dbGetAllGroups()).find(x => x.id === id);
+        if (!g) { g = { id, name: gname, members: [], created_by: 'PortalHelp', created: Date.now(), deleted: false, permanent: true, group_type: gtype }; await dbCreateGroup(g); }
+        return g;
+    }
+    if (!_skipGroups) {
+    const welcome = await _ensureGroup('permanent_welcome', 'Welcome', 'all');
+    if (!(welcome.members || []).map(x => x.toLowerCase()).includes(username.toLowerCase()))
+        await dbUpdateGroup('permanent_welcome', { members: [...(welcome.members || []), username] });
+    if (isTeacherRole) {
+        const tg = await _ensureGroup('permanent_teachers', 'Teachers', 'teachers');
+        if (!(tg.members || []).map(x => x.toLowerCase()).includes(username.toLowerCase()))
+            await dbUpdateGroup('permanent_teachers', { members: [...(tg.members || []), username] });
+    } else if (!isAdminRole) {
+        const sg = await _ensureGroup('permanent_students', 'Students', 'students');
+        if (!(sg.members || []).map(x => x.toLowerCase()).includes(username.toLowerCase()))
+            await dbUpdateGroup('permanent_students', { members: [...(sg.members || []), username] });
+    }
+    }
+    if (isAdminRole) await syncAdminsGroupMembership();
+    errEl.innerText = '';
+    const roleLabel = isPortalAdmin ? 'Portal - Admin' : isStudentAdmin ? 'Student - Admin' : isTeacherAdmin ? 'Admin' : portalEscape(isTeacherRole ? 'teacher' : 'student');
+    const gradeLabel = (resp.account && resp.account.initial_grade) ? ' | Year ' + resp.account.initial_grade : '';
+    sucEl.innerHTML = `✓ Account <b>${portalEscape(username)}</b> created.<br><span style="color:#888;font-size:10px;">Role: ${portalEscape(roleLabel)}${portalEscape(gradeLabel)}</span>`;
+    sucEl.style.display = 'block';
+    _accountsCache = null;
+    refreshActiveSection();
+}
+
+// ── EDIT ACCOUNT (students) ───────────────────────────────────────────────────
+let _editAccountTarget = null;
+
+// ── PHOTO (edit account) ─────────────────────────────────────────────────────
+let _eaPhoto = undefined;   // undefined = unchanged, '' = remove, data URL = new photo
+function _eaShowPhoto(src) {
+    const b = document.getElementById('ea-photo');
+    b.textContent = ''; if (!src) { b.textContent = 'NO PHOTO'; return; }
+    const i = new Image(); i.alt = ''; i.src = src; i.style.cssText = 'width:100%;height:100%;object-fit:cover'; b.appendChild(i);
+}
+function eaRemovePhoto() { _eaPhoto = ''; _eaShowPhoto(''); }
+function eaPickPhoto(inp) {
+    const f = inp.files && inp.files[0]; inp.value = '';
+    const err = document.getElementById('ea-error'); err.innerText = '';
+    if (!f) return;
+    if (!/^image\//.test(f.type)) { err.innerText = 'Choose an image file.'; return; }
+    const url = URL.createObjectURL(f), img = new Image();
+    img.onload = () => {
+        // Centre-crop to 3:4 portrait and shrink, so every photo is small and the same shape.
+        const W = 300, H = 400, r = Math.max(W / img.width, H / img.height), sw = W / r, sh = H / r;
+        const c = document.createElement('canvas'); c.width = W; c.height = H;
+        c.getContext('2d').drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, W, H);
+        URL.revokeObjectURL(url);
+        let q = 0.85, d = c.toDataURL('image/jpeg', q);
+        while (d.length > 300000 && q > 0.3) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
+        _eaPhoto = d; _eaShowPhoto(d);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); err.innerText = 'That image could not be read.'; };
+    img.src = url;
+}
+async function openEditAccountModal(username) {
+    const acc = (_accountsCache || []).find(a => a.username === username) || await dbGetAccount(username);
+    if (!acc) return;
+    _editAccountTarget = username;
+    document.getElementById('ea-for').innerText = 'Account: ' + username;
+    document.getElementById('ea-name').value = acc.name || '';
+    document.getElementById('ea-username').value = acc.username || '';
+    document.getElementById('ea-email').value = acc.email || '';
+    document.getElementById('ea-grade').value = String(getComputedGrade(acc) || acc.initial_grade || 7);
+    document.getElementById('ea-error').innerText = '';
+    document.getElementById('ea-success').style.display = 'none';
+    document.getElementById('ea-grade-wrap').style.display = acc.role === 'teacher' ? 'none' : '';
+    _eaPhoto = undefined; _eaShowPhoto('');
+    _adminAction('get_photo', { username }).then(r => { if (r && r.success && _editAccountTarget === username && _eaPhoto === undefined) _eaShowPhoto(r.photo || ''); });
+    document.getElementById('edit-account-modal').style.display = 'flex';
+    setTimeout(() => document.getElementById('ea-name').focus(), 80);
+}
+function closeEditAccountModal() {
+    document.getElementById('edit-account-modal').style.display = 'none';
+    _editAccountTarget = null;
+}
+async function confirmEditAccount() {
+    if (!_editAccountTarget) return;
+    const errEl = document.getElementById('ea-error');
+    const sucEl = document.getElementById('ea-success');
+    errEl.innerText = ''; sucEl.style.display = 'none';
+
+    const name = document.getElementById('ea-name').value.trim();
+    const newUsername = document.getElementById('ea-username').value.trim();
+    const email = document.getElementById('ea-email').value.trim();
+    const school = ((_accountsCache || []).find(a => a.username === oldUsername) || {}).school || '';
+    const grade = parseInt(document.getElementById('ea-grade').value, 10);
+
+    if (!name) { errEl.innerText = 'Full name is required.'; return; }
+    if (!newUsername || newUsername.length < 3) { errEl.innerText = 'Username must be at least 3 characters.'; return; }
+    if (!/^[a-zA-Z0-9_!.]+$/.test(newUsername)) { errEl.innerText = 'Username: letters, numbers, _ ! . only.'; return; }
+
+    const oldUsername = _editAccountTarget;
+    errEl.innerText = 'Saving...';
+    // Renaming here is safe: a database trigger (see user_id_stability_setup.sql)
+    // automatically cascades the username to every message, group, friendship,
+    // file, etc. that referenced the old one — nothing breaks.
+    const resp = await _adminAction('edit_account', Object.assign({ username: oldUsername, name, newUsername, email, school, grade: (isNaN(grade) || (_accountsCache || []).some(a => a.username === oldUsername && a.role === 'teacher')) ? undefined : grade }, _eaPhoto !== undefined ? { photo: _eaPhoto } : {}));
+    if (!resp.success) { errEl.innerText = resp.error || 'Failed to save changes. Try again.'; return; }
+    errEl.innerText = '';
+    sucEl.innerText = '✓ Account updated.';
+    sucEl.style.display = 'block';
+    _editAccountTarget = resp.newUsername; _eaPhoto = undefined;
+    _accountsCache = null;
+    refreshActiveSection();
+}
+
+// Called on load and whenever the account creation switch changes.
+window.portalApplySignupState = function (open) {
+    var b = document.getElementById('sidebar-pending');
+    if (b) b.style.display = open ? '' : 'none';
+    if (!open && activeSection === 'pending') {
+        document.getElementById('admin-content').innerHTML = '<div style="padding:20px;font-size:11px;color:#555;letter-spacing:1px;">// ACCOUNT CREATION IS OFF //</div>';
+    }
+};
+
+// ── SCHOOL ADMIN VIEW ────────────────────────────────────────────────────────
+// An admin whose own account has a school sees only that school. This changes what
+// is DRAWN; the server enforces it (api/_lib/authz.js), so editing this in the
+// inspector gains nothing.
+window._portalSchoolAdmin = null;
+window.portalApplySchoolAdminView = function (acc) {
+    window._portalIsSuper = !!(acc && acc.is_superadmin);
+    var sc = acc && acc.school ? String(acc.school) : '';
+    if (!acc || acc.is_superadmin || !sc || sc === '__none__') return;
+    window._portalSchoolAdmin = sc;
+    var cnb = document.getElementById('classes-nav-btn'); if (cnb) cnb.style.display = '';
+    _adminAction('school_info', {}).then(function (r) { if (r && r.success) window._portalIsMainAdmin = String(r.main).toLowerCase() === String(acc.username).toLowerCase(); });
+    document.querySelectorAll('.sidebar-tab[data-portal-only]').forEach(function (b) { b.style.display = 'none'; });
+    var lab = document.getElementById('sidebar-label'); if (lab) lab.textContent = 'SCHOOL ADMIN';
+    var sub = document.getElementById('header-sub'); if (sub) sub.textContent = '// ' + String(portalSchoolLabel(sc)).toUpperCase() + ' //';
+    var nb = document.getElementById('accounts-new-btn'); if (nb) nb.style.display = 'inline-block';
+};
+
+// ── SECTION SWITCH (lazy-loads each section's render fragment) ───────────────
+const SECTION_FRAGMENT = {
+    system: 'admin_system', messages_settings: 'admin_messages_settings', classes: 'admin_classes', accounts: 'admin_accounts',
+    pending: 'admin_pending', students: 'admin_students', teachers: 'admin_teachers',
+    admins: 'admin_admins', login_history: 'admin_login_history', violations: 'admin_violations',
+    reset_codes: 'admin_reset_codes', deleted: 'admin_deleted', announce: 'admin_announce'
+};
+
+async function switchSection(sec, btn) {
+    activeSection = sec;
+    document.getElementById('admin-content').classList.toggle('flush', sec === 'classes');
+    document.querySelectorAll('.sidebar-tab').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    document.getElementById('admin-content').innerHTML = '<div style="padding:20px;font-size:11px;color:#333;letter-spacing:1px;">// LOADING... //</div>';
+    await portalLoadFragment(SECTION_FRAGMENT[sec], '#admin-content');
+}
+
+// Generic "reload the data for whichever section is open" hook — each fragment
+// defines window.refreshSection_<name>() and this calls the active one.
+async function refreshActiveSection() {
+    const fnName = 'refreshSection_' + activeSection;
+    if (typeof window[fnName] === 'function') await window[fnName]();
+}
+
+// ── INIT ───────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', async function () {
+    if (window.DB) await DB._initPromise;
+    currentUser = localStorage.getItem('loggedInUser') || '';
+
+    if (window.portalLocalStore && currentUser) {
+        const storeState = await portalLocalStore.init(currentUser);
+        if (storeState.needsReconfirm) portalLocalStore.showReconnectBanner();
+    }
+
+    // Show REPORTS nav button for teachers and admins. Previously did an
+    // async accounts.lookup() call — whose limited field set doesn't even
+    // include `access`, so the Admin half of this check silently never
+    // worked for anyone, restricted-username special case aside. The role
+    // and access this page needs are already cached synchronously at login.
+    (function () {
+        var _rBtn = document.getElementById('nav-reports');
+        if (_rBtn) {
+            var _role = localStorage.getItem('_portal_role') || 'student';
+            var _access = JSON.parse(localStorage.getItem('_portal_access') || '[]');
+            if (_role === 'teacher' || _access.includes('Admin')) {
+                _rBtn.style.display = '';
+            }
+        }
+    })();
+
+    portalInitImpersonationBanner();
+
+    // School admin view: fewer tabs, own school only, opens on ACCOUNTS.
+    try {
+        var _me = await dbGetMyAccount();
+        portalApplySchoolAdminView(_me);
+        if (window._portalSchoolAdmin) {
+            var _ab = [].slice.call(document.querySelectorAll('.sidebar-tab')).find(function (b) { return (b.getAttribute('onclick') || '').indexOf("'accounts'") !== -1; });
+            switchSection('accounts', _ab);
+        }
+    } catch (e) {}
+
+    // Account creation switch (System Settings). Off hides the Pending Requests tab.
+    try { var _so = await dbGetSetting('signups_enabled'); portalApplySignupState(String(_so) !== 'false'); } catch (e) {}
+
+    // No section loads automatically — nothing is fetched until the admin
+    // clicks a sidebar section.
+});
+</script>
+
+<script src="assets/js/core/call_popup.js"></script>
+<script src="assets/js/core/portal_bottombar.js"></script>
+<script src="assets/js/core/portal_polish.js"></script>
+</body>
+</html>
+

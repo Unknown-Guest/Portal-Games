@@ -1,0 +1,69 @@
+<meta charset="utf-8">
+<script src="assets/js/core/portal_api.js"></script><script src="assets/js/core/portal_dialog.js"></script>
+<script>
+// Server-side access gate. The page's own localStorage checks decide only what
+// is DRAWN — they are attacker-controlled, so they cannot be the real check.
+// This asks the server what this account actually holds and replaces the page
+// if the answer is no, so a tampered _portal_access value shows an access-denied
+// screen rather than a working-looking admin panel whose buttons all 403.
+(function () {
+    if (typeof window.portalRequireArea === 'function') {
+        window.portalRequireArea('Admin');
+    }
+})();
+</script>
+<script src="assets/js/core/portal_escape.js"></script>
+<div class="section-header">
+    <h2>🚨 SECURITY VIOLATIONS</h2>
+    <div style="display:flex;gap:8px;align-items:center;">
+        <input class="section-search" id="violation-search" placeholder="Search violations..." oninput="W0kEnydx9q()"/>
+        <button class="refresh-btn" onclick="W0kEnydx9q()">⟳ REFRESH</button>
+    </div>
+</div>
+<div id="violation-list"></div>
+
+<script>
+window.refreshSection_violations = async function () { await W0kEnydx9q(); };
+
+async function W0kEnydx9q() {
+    const q = (document.getElementById('violation-search').value || '').toLowerCase();
+    const listEl = document.getElementById('violation-list');
+    if (!listEl) return;
+    listEl.innerHTML = '<div class="empty-msg">// LOADING... //</div>';
+    const [violations, accounts] = await Promise.all([dbGetViolations(), getAccountsCached(true)]);
+    const suspended = accounts.filter(a => a.suspended && !a.is_superadmin);
+    let entries = suspended.map(acc => ({ acc, accViolations: violations.filter(v => v.username && v.username.toLowerCase() === acc.username.toLowerCase()) }));
+    if (q) entries = entries.filter(e => e.acc.username.toLowerCase().includes(q) || e.acc.name.toLowerCase().includes(q));
+    if (entries.length === 0) { listEl.innerHTML = '<div class="empty-msg">// NO SECURITY VIOLATIONS //</div>'; return; }
+    listEl.innerHTML = '';
+    entries.forEach(({ acc, accViolations }) => {
+        const div = document.createElement('div');
+        div.className = 'account-item';
+        div.style.borderColor = '#ff3f3f';
+        const vlog = accViolations.length > 0
+            ? accViolations.map(v => `<div style="font-size:11px;color:#ff9999;margin-top:2px;">⚠ ${portalEscape(v.detail || v.type || 'Unknown')} <span style="color:#555;margin-left:8px;">${new Date(v.timestamp).toLocaleString()}</span></div>`).join('')
+            : '<div style="font-size:11px;color:#555;">No details recorded</div>';
+        div.innerHTML = `
+            <div class="account-info-top">
+                <div><b>Name:</b> ${portalEscape(acc.name)} ${getRoleBadge(acc)}</div>
+                <div><b>Username:</b> ${portalEscape(acc.username)}</div>
+                <div><b>Violations:</b>${vlog}</div>
+                ${acc.suspend_reason ? `<div style="font-size:11px;color:#ff3f3f;">⛔ ${portalEscape(acc.suspend_reason)}</div>` : ''}
+            </div>
+            <div class="account-controls-row">
+                <button class="admin-btn" style="border-color:#3fbf3f;color:#3fbf3f;" onclick="hsjaSS8VFg('${acc.username}')">✅ REACTIVATE</button>
+                <button class="admin-btn delete" onclick="DG81aSQHqN('${acc.username}')">DELETE</button>
+            </div>`;
+        listEl.appendChild(div);
+    });
+}
+
+async function hsjaSS8VFg(username) {
+    const resp = await _adminAction('lift_suspension', { username });
+    if (!resp.success) { portalToast(resp.error || 'Could not reactivate account.'); return; }
+    _accountsCache = null;
+    W0kEnydx9q();
+}
+
+window.refreshSection_violations();
+</script>

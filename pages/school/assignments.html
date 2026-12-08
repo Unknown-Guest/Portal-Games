@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="assets/js/core/portal_migrate.js"></script><script src="assets/js/core/portal_sw_register.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portal - ASSIGNMENTS</title>
+
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/img/favicon-16.png">
+<link rel="apple-touch-icon" href="assets/img/favicon-180.png">
+<link rel="shortcut icon" href="favicon.ico">
+<style>
+    :root { --portal-green: #ffffff; --portal-green-soft: #d9d9d9; --portal-red: #ff3f3f; --portal-gray-text: #666; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background-color: var(--portal-bg, #000); font-family: Arial, sans-serif; color: var(--portal-green); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+    #header { width: 100%; display: flex; align-items: center; border-bottom: 2px solid var(--portal-green); box-shadow: 0 0 12px var(--portal-green), inset 0 0 6px color-mix(in srgb, var(--portal-green) 8%, transparent); padding: 10px 24px; background: var(--portal-bg, #000); flex-shrink: 0; gap: 16px; }
+    #header-logo { height: 56px; width: auto; display: block; flex-shrink: 0; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--portal-green) 60%, transparent)); cursor: pointer; }
+    #header-titles { flex: 1; text-align: center; }
+    #header-spacer { width: 56px; flex-shrink: 0; }
+    #header-title { font-size: 28px; font-weight: bold; letter-spacing: 8px; text-shadow: 0 0 10px var(--portal-green), 0 0 2px var(--portal-green); }
+    #header-sub { font-size: 10px; letter-spacing: 2px; color: var(--portal-green-soft); text-shadow: 0 0 4px var(--portal-green-soft); margin-top: 5px; }
+
+    #navbar { width: 100%; display: flex; align-items: stretch; height: 45px; border-bottom: 1px solid var(--portal-green); background: var(--portal-bg, #000); flex-shrink: 0; overflow: hidden; }
+    .nav-btn { padding: 0 20px; background: transparent; border: none; border-right: 1px solid var(--portal-green); color: var(--portal-green); font-size: 12px; font-weight: bold; letter-spacing: 2.5px; cursor: pointer; transition: 0.15s; opacity: 0.6; flex-shrink: 0; white-space: nowrap; }
+    .nav-btn:hover { opacity: 1; background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); }
+    .nav-btn.active { opacity: 1; background: var(--portal-green); color: var(--portal-active-text, #000); box-shadow: 0 0 10px var(--portal-green); }
+    .nav-btn.active:hover { background: var(--portal-green); filter: brightness(1.2); }
+    #nav-settings { display: flex; align-items: center; justify-content: center; padding: 0 18px; background: transparent; border: none; border-left: 1px solid var(--portal-green); color: var(--portal-green); cursor: pointer; opacity: 0.5; transition: 0.15s; margin-left: auto; }
+    #nav-settings svg { width: 19px; height: 19px; display: block; }
+    #nav-settings:hover, #nav-settings.active { opacity: 1; }
+    #nav-refresh { padding: 0 18px; background: transparent; border: none; border-left: 1px solid var(--portal-green); color: var(--portal-green); font-size: 13px; cursor: pointer; opacity: 0.5; transition: 0.15s; }
+    #nav-refresh:hover { opacity: 1; }
+    #nav-logout { padding: 0 24px; background: transparent; border: none; border-left: 1px solid var(--portal-green); color: var(--portal-green); font-size: 11px; letter-spacing: 2px; cursor: pointer; opacity: 0.5; transition: 0.15s; }
+    #nav-logout:hover { opacity: 1; color: var(--portal-red); }
+
+    #main { display: flex; flex: 1; overflow: hidden; background: var(--portal-bg, #000); }
+
+    #sidebar { width: 180px; display: flex; flex-direction: column; background: var(--portal-bg, #000); flex-shrink: 0; overflow-y: auto; }
+    #sidebar-label { padding: 14px 16px 10px; font-size: 10px; letter-spacing: 2px; color: var(--portal-gray-text); border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 15%, transparent); }
+    .sidebar-tab { padding: 13px 16px; background: transparent; border: none; border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 15%, transparent); color: var(--portal-green); font-size: 11px; letter-spacing: 1.5px; cursor: pointer; text-align: left; transition: 0.15s; opacity: 0.55; width: 100%; }
+    .sidebar-tab:hover { background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); opacity: 1; }
+    .sidebar-tab.active { opacity: 1; background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); border-left: 3px solid var(--portal-green); }
+
+    .panel-handle { width: 14px; flex-shrink: 0; background: var(--portal-bg, #000); border-right: 1px solid var(--portal-green); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--portal-green); font-size: 12px; user-select: none; transition: background 0.15s; }
+    .panel-handle:hover { background: color-mix(in srgb, var(--portal-green) 15%, transparent); }
+    #sidebar, #subject-panel { transition: width 0.15s ease, min-width 0.15s ease, padding 0.15s ease; }
+    #sidebar.panel-collapsed, #subject-panel.panel-collapsed { width: 0 !important; min-width: 0 !important; padding: 0 !important; border-right: none; overflow: hidden; }
+
+    #subject-panel { width: 240px; display: flex; flex-direction: column; background: var(--portal-bg, #000); flex-shrink: 0; }
+    #subject-panel-label { padding: 10px 14px; font-size: 10px; letter-spacing: 2px; color: var(--portal-gray-text); border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 10%, transparent); flex-shrink: 0; }
+    #subject-list { flex: 1; overflow-y: auto; }
+
+    .subject-item { padding: 13px 14px; border-bottom: 1px solid #0d0d0d; cursor: pointer; transition: 0.1s; }
+    .subject-item:hover { background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); }
+    .subject-item.active { background: color-mix(in srgb, var(--portal-green) 12%, var(--portal-bg, #000)); border-left: 3px solid var(--portal-green); }
+    .subject-name { font-size: 12px; letter-spacing: 1px; color: var(--portal-green); margin-bottom: 3px; }
+    .subject-tag { font-size: 10px; color: var(--portal-gray-text); letter-spacing: 0.5px; }
+    .empty-msg { padding: 20px; font-size: 11px; letter-spacing: 1px; color: var(--portal-gray-text); text-align: center; line-height: 1.8; }
+
+    #content-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--portal-bg, #000); }
+    #content-placeholder { flex: 1; display: flex; justify-content: center; align-items: center; font-size: 12px; letter-spacing: 1.5px; color: var(--portal-green-soft); opacity: 0.5; background: var(--portal-bg, #000); }
+
+    #content-header { padding: 14px 20px; border-bottom: 1px solid var(--portal-green); background: var(--portal-bg, #000); flex-shrink: 0; }
+    #content-header-name { font-size: 14px; letter-spacing: 3px; text-shadow: 0 0 4px var(--portal-green); }
+    #content-header-sub { font-size: 10px; color: var(--portal-gray-text); letter-spacing: 1.5px; margin-top: 4px; }
+
+    #content-body { flex: 1; overflow-y: auto; padding: 24px 28px; display: flex; flex-direction: column; gap: 20px; background: var(--portal-bg, #000); }
+
+    .info-block { border: 1px solid color-mix(in srgb, var(--portal-green) 15%, transparent); background: var(--portal-bg, #000); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+    .info-block-title { font-size: 10px; letter-spacing: 2.5px; color: var(--portal-green-soft); border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 15%, transparent); padding-bottom: 8px; opacity: 0.8; }
+    .info-block-body { font-size: 13px; color: var(--portal-green-soft); line-height: 1.8; letter-spacing: 0.5px; }
+    .info-badge { display: inline-block; padding: 3px 10px; border: 1px solid var(--portal-green); font-size: 10px; letter-spacing: 1px; border-radius: 10px; margin: 3px; color: var(--portal-green); }
+    .info-badge.gold { border-color: #ffcc00; color: #ffcc00; }
+    .info-badge.gray { border-color: #444; color: #444; }
+
+    .coming-soon { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; opacity: 0.3; }
+    .coming-soon-icon { font-size: 40px; }
+    .coming-soon-text { font-size: 11px; letter-spacing: 3px; }
+    .locked-tab { opacity: 0.3 !important; cursor: not-allowed !important; }
+    .locked-tab:hover { background: transparent !important; opacity: 0.3 !important; }
+    .archived-tab { opacity: 0.6; border-left: 3px solid #2a4a2a !important; }
+    .archived-tab:hover { opacity: 0.85 !important; background: #060d06 !important; }
+    .archived-tab.active { opacity: 1 !important; }
+    .current-tab { border-left: 3px solid var(--portal-green) !important; opacity: 1 !important; }
+    .current-tab:hover { background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)) !important; }
+
+/* Themed scrollbar — follows whatever colours the user has picked, same
+   variables as everything else on this page, so it updates live with them. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--portal-bg, #000); }
+::-webkit-scrollbar-thumb { background: var(--portal-green, #3fbf3f); border-radius: 5px; border: 2px solid var(--portal-bg, #000); }
+::-webkit-scrollbar-thumb:hover { background: var(--portal-green-soft, #6fdc6f); }
+* { scrollbar-width: thin; scrollbar-color: var(--portal-green, #3fbf3f) var(--portal-bg, #000); }
+
+    #asg-new { padding: 13px 14px; background: transparent; border: none; border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 15%, transparent); color: var(--portal-green); font-size: 11px; letter-spacing: 1.5px; cursor: pointer; text-align: left; width: 100%; font-family: inherit; flex-shrink: 0; }
+    #asg-new:hover { background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); }
+    #asg-filters { display: flex; gap: 8px; padding: 10px 12px; border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 10%, transparent); flex-shrink: 0; position: relative; }
+    .asg-dd { position: relative; flex-shrink: 0; }
+    .asg-dd-btn { display: flex; align-items: center; gap: 8px; background: transparent; border: 1px solid color-mix(in srgb, var(--portal-green) 40%, transparent); color: var(--portal-green); font-size: 10px; letter-spacing: 1px; padding: 6px 8px 6px 10px; cursor: pointer; font-family: inherit; white-space: nowrap; }
+    .asg-dd-btn:hover, .asg-dd-btn[aria-expanded="true"] { border-color: var(--portal-green); }
+    .asg-dd-btn svg { width: 12px; height: 12px; }
+    .asg-dd-menu { display: none; position: absolute; top: calc(100% + 4px); left: 0; min-width: 100%; background: var(--portal-bg, #000); border: 1px solid var(--portal-green); z-index: 60; }
+    .asg-dd-menu.open { display: block; }
+    .asg-dd-opt { display: block; width: 100%; text-align: left; background: transparent; border: none; border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 10%, transparent); color: var(--portal-green); font-size: 10px; letter-spacing: 1px; padding: 9px 12px; cursor: pointer; font-family: inherit; white-space: nowrap; opacity: 0.75; }
+    .asg-dd-opt:last-child { border-bottom: none; }
+    .asg-dd-opt:hover { background: color-mix(in srgb, var(--portal-green) 10%, var(--portal-bg, #000)); opacity: 1; }
+    .asg-dd-opt.on { opacity: 1; background: var(--portal-green); color: var(--portal-active-text, #000); }
+    .asg-q { flex: 1; min-width: 0; background: var(--portal-bg, #000); border: 1px solid color-mix(in srgb, var(--portal-green) 40%, transparent); color: var(--portal-green); font-size: 11px; letter-spacing: 0.5px; padding: 6px 9px; font-family: inherit; }
+    .asg-q:focus { outline: none; border-color: var(--portal-green); }
+    .asg-q::placeholder { color: var(--portal-gray-text); }
+    .asg-f { white-space: nowrap; background: transparent; border: 1px solid color-mix(in srgb, var(--portal-green) 40%, transparent); color: var(--portal-green); font-size: 10px; letter-spacing: 0.6px; padding: 4px 8px; cursor: pointer; border-radius: 10px; font-family: inherit; opacity: 0.7; }
+    .asg-f:hover { opacity: 1; }
+    .asg-f.on { background: var(--portal-green); color: var(--portal-active-text, #000); opacity: 1; }
+    .asg-late { color: var(--portal-red, #d13438); }
+    .asg-btn { background: transparent; border: 1px solid var(--portal-green); color: var(--portal-green); font-size: 11px; letter-spacing: 1.5px; padding: 8px 14px; cursor: pointer; font-family: inherit; }
+    .asg-btn:hover:not(:disabled) { background: var(--portal-green); color: var(--portal-active-text, #000); }
+    .asg-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .asg-small { padding: 5px 10px; font-size: 10px; align-self: flex-start; }
+    .asg-head-btns { display: flex; gap: 8px; }
+    .asg-nf-wrap { position: relative; display: inline-block; }
+    .asg-nf-pop { display: none; position: absolute; z-index: 1200; width: 330px; padding: 14px 16px; background: var(--portal-bg, #000); border: 1px solid var(--portal-green); box-shadow: 0 6px 18px rgba(0,0,0,.85); text-align: left; }
+    .asg-nf-pop.open { display: block; }
+    .asg-nf-pop.down { top: calc(100% + 6px); left: 0; } .asg-nf-pop.up { bottom: calc(100% + 6px); left: 0; }
+    .asg-nf-title { font-size: 10px; letter-spacing: 2px; color: var(--portal-gray-text); margin-bottom: 10px; }
+    .asg-nf-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 0; border-top: 1px solid color-mix(in srgb, var(--portal-green) 18%, transparent); font-size: 11px; letter-spacing: 1px; line-height: 1.5; cursor: pointer; }
+    .asg-nf-note { font-size: 10px; color: var(--portal-gray-text); letter-spacing: 1px; line-height: 1.5; padding-top: 9px; border-top: 1px solid color-mix(in srgb, var(--portal-green) 18%, transparent); }
+    .asg-nf-btn svg { width: 12px; height: 12px; vertical-align: -2px; margin-right: 8px; }
+    .toggle-switch { position: relative; display: inline-block; width: 46px; height: 24px; flex-shrink: 0; }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .toggle-slider { position: absolute; cursor: pointer; inset: 0; background: color-mix(in srgb, var(--portal-green) 12%, #111); border: 1px solid color-mix(in srgb, var(--portal-green) 35%, transparent); transition: 0.2s; }
+    .toggle-slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background: color-mix(in srgb, var(--portal-green) 40%, transparent); transition: 0.2s; }
+    .toggle-switch input:checked + .toggle-slider { background: color-mix(in srgb, var(--portal-green) 18%, #000); border-color: var(--portal-green); box-shadow: 0 0 6px var(--portal-green); }
+    .toggle-switch input:checked + .toggle-slider:before { transform: translateX(22px); background: var(--portal-green); box-shadow: 0 0 4px var(--portal-green); }
+    .asg-none { font-size: 11px; letter-spacing: 1px; color: var(--portal-gray-text); }
+    .asg-meta { font-size: 10px; letter-spacing: 1px; color: var(--portal-gray-text); margin-left: 8px; }
+    .asg-sub { font-size: 10px; letter-spacing: 2px; color: var(--portal-gray-text); }
+    .asg-files { display: flex; flex-wrap: wrap; gap: 8px; }
+    .asg-file { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--portal-green) 30%, transparent); color: var(--portal-green-soft); font-size: 12px; text-decoration: none; }
+    a.asg-file:hover { border-color: var(--portal-green); color: var(--portal-green); }
+    .asg-ext { font-size: 9px; letter-spacing: 1px; opacity: 0.7; }
+    .asg-chip { display: inline-flex; align-items: center; gap: 2px; }
+    .asg-x { background: transparent; border: none; color: var(--portal-gray-text); cursor: pointer; padding: 4px; display: inline-flex; }
+    .asg-x:hover { color: var(--portal-red, #d13438); }
+    .asg-x svg { width: 13px; height: 13px; }
+    .asg-badge { display: inline-block; padding: 3px 10px; border: 1px solid var(--portal-green); font-size: 10px; letter-spacing: 1px; border-radius: 10px; color: var(--portal-green); }
+    .asg-badge.st-overdue { border-color: var(--portal-red, #d13438); color: var(--portal-red, #d13438); }
+    .asg-badge.st-viewed { border-color: #ffcc00; color: #ffcc00; }
+    .asg-badge.st-not_viewed { border-color: var(--portal-gray-text); color: var(--portal-gray-text); }
+    .asg-rfs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .asg-row { padding: 10px 0; border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 10%, transparent); font-size: 13px; color: var(--portal-green-soft); }
+    .asg-row-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .asg-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; z-index: 1000; }
+    .asg-overlay.open { display: flex; }
+    .asg-dlg { background: var(--portal-bg, #000); border: 1px solid var(--portal-green); width: calc(100% - 32px); max-width: 520px; max-height: 90vh; overflow-y: auto; padding: 20px 22px; display: flex; flex-direction: column; gap: 8px; }
+    .asg-dlg-title { font-size: 13px; letter-spacing: 3px; color: var(--portal-green); margin-bottom: 6px; }
+    .asg-lbl { font-size: 10px; letter-spacing: 2px; color: var(--portal-gray-text); margin-top: 6px; }
+    .asg-in { background: var(--portal-bg, #000); border: 1px solid color-mix(in srgb, var(--portal-green) 40%, transparent); color: var(--portal-green); padding: 8px 10px; font-size: 13px; font-family: inherit; width: 100%; box-sizing: border-box; color-scheme: dark; }
+    .asg-in:focus { outline: none; border-color: var(--portal-green); }
+    textarea.asg-in { resize: vertical; }
+    #asg-m-err { font-size: 11px; color: var(--portal-red, #d13438); min-height: 14px; }
+    .asg-dlg-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+    #asg-pick-list { max-height: 300px; overflow-y: auto; border: 1px solid color-mix(in srgb, var(--portal-green) 20%, transparent); }
+    .asg-pickrow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; font-size: 12px; color: var(--portal-green-soft); cursor: pointer; border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 8%, transparent); }
+    .asg-pickrow:hover { background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); }
+    #asg-toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--portal-bg, #000); border: 1px solid var(--portal-green); color: var(--portal-green); padding: 10px 18px; font-size: 12px; letter-spacing: 1px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 1200; }
+    #asg-toast.show { opacity: 1; }
+</style>
+
+<script src="assets/js/config/supabase_config.js"></script>
+<script src="assets/js/core/portal_data.js"></script>
+<script src="assets/js/core/db.js"></script>
+<script src="assets/js/core/portal_local_store.js"></script>
+<script src="assets/js/core/portal_escape.js"></script>
+<script src="assets/js/core/portal_core.js"></script>
+<script src="assets/js/core/portal_files.js"></script>
+<script src="assets/js/core/portal_site_icons.js"></script>
+<script src="assets/js/core/portal_rmb.js"></script>
+<script src="assets/js/core/portal_dialog.js"></script>
+</head>
+<body>
+
+<div id="imp-banner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:99999;background:#a0f;color:#000;text-align:center;padding:6px;font-size:11px;font-weight:bold;letter-spacing:2px;">
+    👤 IMPERSONATING: <span id="imp-banner-name"></span> &nbsp;|&nbsp;
+    <span onclick="portalLogout()" style="cursor:pointer;text-decoration:underline;">RETURN TO ADMIN</span>
+</div>
+
+<div id="header">
+    <img id="header-logo" src="assets/img/Portal_Logo.png" alt="Portal" onclick="window.location.href='home.html'"/>
+    <div id="header-titles">
+        <div id="header-title">ASSIGNMENTS</div>
+        <div id="header-sub">// PROTECTED WEBSITE //</div>
+    </div>
+    <div id="header-spacer"></div>
+</div>
+
+<div id="navbar" data-nav="assignments"></div>
+<script src="assets/js/core/portal_nav.js"></script>
+
+<div id="main">
+
+    <div id="sidebar">
+        <div id="sidebar-label">CLASSES</div>
+    </div>
+    <div class="panel-handle" id="sidebar-handle" onclick="togglePanel('sidebar')">‹</div>
+
+    <div id="subject-panel">
+        <div id="subject-panel-label">ASSIGNMENTS</div>
+        <button id="asg-new" style="display:none;" onclick="openAsgModal()">NEW ASSIGNMENT</button>
+        <div id="asg-filters">
+            <div class="asg-dd">
+                <button type="button" class="asg-dd-btn" id="asg-dd-btn" aria-haspopup="listbox" aria-expanded="false"><span id="asg-dd-label">TO DO</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+                <div class="asg-dd-menu" id="asg-dd-menu" role="listbox"></div>
+            </div>
+            <input id="asg-q" class="asg-q" type="text" placeholder="Search" autocomplete="off" aria-label="Search assignments">
+        </div>
+        <div id="subject-list"></div>
+    </div>
+
+    <div class="panel-handle" id="subject-panel-handle" onclick="togglePanel('subject-panel')">‹</div>
+
+    <div id="content-panel">
+        <div id="content-placeholder">// SELECT AN ASSIGNMENT //</div>
+    </div>
+
+</div>
+
+<div class="asg-overlay" id="asg-modal">
+  <div class="asg-dlg">
+    <div class="asg-dlg-title" id="asg-m-title">NEW ASSIGNMENT</div>
+    <label class="asg-lbl">CLASS</label><select id="asg-m-class" class="asg-in"></select>
+    <label class="asg-lbl">NAME</label><input id="asg-m-name" class="asg-in" maxlength="120" autocomplete="off">
+    <label class="asg-lbl">DESCRIPTION</label><textarea id="asg-m-desc" class="asg-in" rows="4" maxlength="4000"></textarea>
+    <label class="asg-lbl">TURN IN DATE</label><input id="asg-m-due" class="asg-in" type="datetime-local">
+    <label class="asg-lbl">RESOURCES</label><div class="asg-files" id="asg-m-res"></div>
+    <button class="asg-btn asg-small" onclick="modalAddFiles('res')">ADD FILES</button>
+    <label class="asg-lbl">STUDENT WORK</label><div class="asg-files" id="asg-m-work"></div>
+    <button class="asg-btn asg-small" onclick="modalAddFiles('work')">ADD FILES</button>
+    <div id="asg-m-err"></div>
+    <div class="asg-dlg-btns"><span class="asg-nf-wrap" style="margin-right:auto;"><button class="asg-btn asg-nf-btn" type="button" onclick="toggleNfPop('asg-m-nf', event)"><i data-pi="bell"></i>NOTIFY ACTIVITY</button><div class="asg-nf-pop up" id="asg-m-nf" onclick="event.stopPropagation()"></div></span><button class="asg-btn" onclick="closeAsgModal()">CANCEL</button><button class="asg-btn" id="asg-m-save" onclick="saveAsgModal()">CREATE</button></div>
+  </div>
+</div>
+<div class="asg-overlay" id="asg-ret">
+  <div class="asg-dlg" style="max-width:420px;">
+    <div class="asg-dlg-title">RETURN WORK</div>
+    <div class="asg-meta" id="asg-ret-who" style="margin:0;"></div>
+    <label class="asg-lbl">MARK (OPTIONAL)</label><input id="asg-ret-mark" class="asg-in" maxlength="40" autocomplete="off" placeholder="e.g. 18/20 or A">
+    <label class="asg-lbl">COMMENT (OPTIONAL)</label><textarea id="asg-ret-comment" class="asg-in" rows="4" maxlength="300"></textarea>
+    <div id="asg-ret-err" style="color:var(--portal-red,#d13438);font-size:11px;min-height:14px;"></div>
+    <div class="asg-dlg-btns"><button class="asg-btn" onclick="closeRet()">CANCEL</button><button class="asg-btn" id="asg-ret-send" onclick="sendRet()">RETURN</button></div>
+  </div>
+</div>
+<div class="asg-overlay" id="asg-pick" style="z-index:1100;">
+  <div class="asg-dlg" style="max-width:420px;">
+    <div class="asg-dlg-title">CHOOSE FILES</div>
+    <input id="asg-pick-q" class="asg-in" placeholder="Search your files" oninput="renderPick()" autocomplete="off">
+    <div id="asg-pick-list"></div>
+    <div class="asg-dlg-btns"><button class="asg-btn" onclick="closePick(false)">CANCEL</button><button class="asg-btn" onclick="closePick(true)">DONE</button></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// SUBJECTS is populated per-tab by lazy-loaded fragments (assignments_year_7.html, etc).
+// Only the active tab's curriculum data is ever fetched — this is the main
+// egress win for this page, since the original loaded all 6 years + certs
+// (a large static object) on every single visit regardless of grade.
+const SUBJECTS = {};
+
+let activeTab = "y7";
+let activeSubject = null;
+let activeSection = null;
+let currentUserData = null;
+
+function togglePanel(panelId) {
+    const panel = document.getElementById(panelId);
+    const handle = document.getElementById(panelId + '-handle');
+    if (!panel) return;
+    const collapsed = panel.classList.toggle('panel-collapsed');
+    if (handle) handle.textContent = collapsed ? '›' : '‹';
+}
+let userComputedGrade = null;
+const TAB_GRADES = { y7:7, y8:8, y9:9, y10:10, y11:11, y12:12, certs:99 };
+const TAB_LABELS = { y7:"YEAR 7", y8:"YEAR 8", y9:"YEAR 9", y10:"YEAR 10", y11:"YEAR 11", y12:"YEAR 12", certs:"CERTIFICATES" };
+// File names are lowercase on purpose: the host is case-sensitive, so "ASSIGNMENTS_year_7" would not find assignments_year_7.html.
+const TAB_FRAGMENT = { y7:"assignments_year_7", y8:"assignments_year_8", y9:"assignments_year_9", y10:"assignments_year_10", y11:"assignments_year_11", y12:"assignments_year_12", certs:"assignments_certificates" };
+
+function computeGrade(user) {
+    if (!user || user.role === 'teacher') return 'teacher';
+    const ig = user.initial_grade || user.initialGrade;
+    const gy = user.grade_year || user.gradeYear;
+    if (!ig || !gy) return 7;
+    const elapsed = new Date().getFullYear() - gy;
+    const g = ig + elapsed;
+    if (g > 12) return 'graduated';
+    return Math.min(g, 12);
+}
+
+function canAccessTab(tab) {
+    const state = getTabState(tab);
+    return state === 'locked' ? 'locked' : 'full';
+}
+
+function getTabState(tab) {
+    if (!currentUserData) return 'locked';
+    const isActualTeacher = currentUserData.role === 'teacher';
+    if (isActualTeacher || userComputedGrade === 'graduated') return 'full';
+    const g = TAB_GRADES[tab];
+    if (g === 99) return 'locked';
+    if (g === userComputedGrade) return 'current';
+    if (g < userComputedGrade) return 'archived';
+    return 'locked';
+}
+
+// ── CLASSES & ASSIGNMENTS ─────────────────────────────────────────────────────
+// Admin > Classes decides who is in each class. The server (assignments.* operations) returns only the classes the
+// signed-in user belongs to, plus those classes' assignments and hand-ins. Teachers create assignments; students turn
+// their own files in. Files stay in Files: a hand-in only shares the chosen files with the teacher.
+let AS = { me: '', classes: [], assignments: [], subs: {} };
+let activeClassId = null, activeAsgId = null, _rosterFilter = 'all', _names = null;
+const _filt = { student: 'todo', teacher: 'todo' };
+let _q = '';
+const FILTER_DEFS = [['all', 'ALL'], ['todo', 'TO DO'], ['overdue', 'OVERDUE'], ['turned_in', 'TURNED IN']];
+const esc = s => portalEscape(String(s == null ? '' : s));
+const classById = id => AS.classes.find(c => c.id === id) || null;
+const asgById = id => AS.assignments.find(a => a.id === id) || null;
+const mySub = a => ((AS.subs[a.id] || {})[AS.me.toLowerCase()]) || null;
+const FILE_PAGES = { plwd: 'PortalWorkspacedocument.html', plws: 'portalworkspacespreadsheets.html', plwp: 'PortalWorkspacepresentation.html', plwn: 'PortalWorkspacenotebook.html', plwa: 'PortalWorkspaceart.html' };
+
+function fmtDue(ms) { return new Date(ms).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
+function asgToast(msg) {
+    let t = document.getElementById('asg-toast');
+    if (!t) { t = document.createElement('div'); t.id = 'asg-toast'; document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+async function loadAssignments() {
+    const data = await dbAssignmentsList();
+    if (!data) { AS = { me: (currentUserData && currentUserData.username) || '', classes: [], assignments: [], subs: {} }; return false; }
+    AS = { me: data.me, classes: data.classes || [], assignments: data.assignments || [], subs: data.subs || {}, prefs: data.prefs || {} };
+    return true;
+}
+
+// Student state of one assignment: turned in, past its due date, or still to do.
+function asgState(a) { const s = mySub(a); return s && s.status === 'turned_in' ? 'turned_in' : (a.due < Date.now() ? 'overdue' : 'todo'); }
+// Teacher's view of one assignment, with the same three names students see: turned in = every student has handed in;
+// otherwise overdue once past the due date, else to do.
+function teacherState(a, c) {
+    const st = (c && c.students) || [];
+    if (st.length && st.every(u => rosterState(a, u) === 'turned_in')) return 'turned_in';
+    return a.due < Date.now() ? 'overdue' : 'todo';
+}
+// Teacher's view of one student: turned in > overdue > viewed > not viewed.
+function rosterState(a, user) {
+    const s = (AS.subs[a.id] || {})[String(user).toLowerCase()];
+    if (s && s.status === 'turned_in') return 'turned_in';
+    if (a.due < Date.now()) return 'overdue';
+    return s && s.viewedAt ? 'viewed' : 'not_viewed';
+}
+const STATE_LABEL = { todo: 'TO DO', overdue: 'OVERDUE', turned_in: 'TURNED IN', viewed: 'VIEWED', not_viewed: 'NOT VIEWED' };
+function viewMode() {
+    const c = classById(activeClassId); if (c) return c.role;
+    return AS.classes.some(x => x.role === 'student') || !AS.classes.length ? 'student' : 'teacher';
+}
+function visibleAssignments() {
+    const m = viewMode(), f = _filt[m];
+    return AS.assignments.filter(a => {
+        const c = classById(a.classId); if (!c || c.role !== m) return false;
+        if (activeClassId && a.classId !== activeClassId) return false;
+        if (_q) { const q = _q.toLowerCase(); if (!(String(a.name).toLowerCase().includes(q) || String(c.name).toLowerCase().includes(q) || String(a.description || '').toLowerCase().includes(q))) return false; }
+        return f === 'all' || (m === 'student' ? asgState(a) : teacherState(a, c)) === f;
+    }).sort((x, y) => x.due - y.due);
+}
+
+// ── Sidebar: the classes ──
+function buildSidebarTabs() {
+    const sidebar = document.getElementById('sidebar');
+    sidebar.innerHTML = '<div id="sidebar-label">CLASSES</div>';
+    if (!AS.classes.length) sidebar.insertAdjacentHTML('beforeend', '<div class="empty-msg" style="padding:18px 16px;font-size:10px;letter-spacing:1.5px;">// NO CLASSES //</div>');
+    AS.classes.forEach(c => {
+        const btn = document.createElement('button');
+        btn.className = 'sidebar-tab' + (c.id === activeClassId ? ' active' : '');
+        btn.textContent = c.name; btn.title = c.name;
+        btn.onclick = () => selectClass(c.id);
+        sidebar.appendChild(btn);
+    });
+    let tagText, tagColor = getComputedStyle(document.documentElement).getPropertyValue('--portal-green').trim() || '#3fbf3f';
+    if (currentUserData.role === 'teacher') { tagText = 'TEACHER'; tagColor = '#ffcc00'; }
+    else if (userComputedGrade === 'graduated') { tagText = 'GRADUATED'; tagColor = '#ffcc00'; }
+    else tagText = 'YEAR ' + userComputedGrade;
+    const tag = document.createElement('div');
+    tag.style = `padding:10px 16px;font-size:10px;letter-spacing:1.5px;color:${tagColor};border-top:1px solid #1a1a1a;margin-top:auto;opacity:0.9;`;
+    tag.innerText = tagText; sidebar.appendChild(tag);
+}
+function setMenu(open) {
+    document.getElementById('asg-dd-menu').classList.toggle('open', open);
+    document.getElementById('asg-dd-btn').setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('asg-dd-btn').onclick = e => { e.stopPropagation(); setMenu(!document.getElementById('asg-dd-menu').classList.contains('open')); };
+    document.getElementById('asg-q').oninput = e => { _q = e.target.value.trim(); renderAsgPanel(); };
+});
+document.addEventListener('click', e => { if (!e.target.closest('.asg-dd')) setMenu(false); });
+function selectClass(id) {
+    activeClassId = activeClassId === id ? null : id;   // click the open class again to go back to every class
+    activeAsgId = null;
+    buildSidebarTabs(); renderAsgPanel(); renderDetail();
+}
+
+// ── Second column: new-assignment button, filters, list ──
+function renderAsgPanel() {
+    const m = viewMode(), f = _filt[m];
+    const isT = AS.classes.some(c => c.role === 'teacher');
+    document.getElementById('asg-new').style.display = isT ? '' : 'none';
+    document.getElementById('asg-dd-label').textContent = FILTER_DEFS.find(d => d[0] === f)[1];
+    const menu = document.getElementById('asg-dd-menu');
+    menu.innerHTML = FILTER_DEFS.map(d => `<button type="button" role="option" class="asg-dd-opt${d[0] === f ? ' on' : ''}" data-f="${d[0]}">${d[1]}</button>`).join('');
+    menu.querySelectorAll('button').forEach(o => o.onclick = () => { _filt[m] = o.dataset.f; setMenu(false); renderAsgPanel(); });
+    const list = visibleAssignments(), el = document.getElementById('subject-list');
+    if (!list.length) { el.innerHTML = '<div class="empty-msg">// NOTHING HERE //</div>'; return; }
+    el.innerHTML = '';
+    list.forEach(a => {
+        const c = classById(a.classId), d = document.createElement('div');
+        d.className = 'subject-item' + (a.id === activeAsgId ? ' active' : '');
+        const stt = m === 'student' ? asgState(a) : teacherState(a, c);
+        let extra = f === 'all' ? `<div class="subject-tag">${STATE_LABEL[stt]}</div>` : '';
+        if (m === 'teacher') { const n = (c.students || []).length, t = (c.students || []).filter(u => rosterState(a, u) === 'turned_in').length; extra += `<div class="subject-tag">${t} of ${n} turned in</div>`; }
+        d.innerHTML = `<div class="subject-name">${esc(a.name)}</div><div class="subject-tag">${esc(c.name)}</div><div class="subject-tag${stt === 'overdue' ? ' asg-late' : ''}">Due ${esc(fmtDue(a.due))}</div>${extra}`;
+        d.onclick = () => openAsg(a.id);
+        el.appendChild(d);
+    });
+}
+
+// ── Content area: one assignment ──
+function fileLinks(files) {
+    if (!files || !files.length) return '<div class="asg-none">// NONE //</div>';
+    return files.map(f => { const ext = (/\.([a-z0-9]+)$/i.exec(f.title || '') || [])[1] || ''; const page = FILE_PAGES[ext.toLowerCase()]; const tag = ext ? `<span class="asg-ext">${esc(ext.toUpperCase())}</span>` : '';
+        return page ? `<a class="asg-file" href="${page}?file=${encodeURIComponent(f.id)}" target="_blank" rel="noopener">${tag}${esc(f.title)}</a>` : `<span class="asg-file">${tag}${esc(f.title)}</span>`; }).join('');
+}
+const draftKey = a => 'asgDraft:' + AS.me.toLowerCase() + ':' + a.id;
+function getWork(a) {
+    const s = mySub(a); if (s && s.status === 'turned_in') return s.files || [];
+    try { const d = JSON.parse(localStorage.getItem(draftKey(a))); if (Array.isArray(d)) return d; } catch (e) {}
+    return (s && s.files) || [];
+}
+function setDraft(a, files) { try { localStorage.setItem(draftKey(a), JSON.stringify(files)); } catch (e) {} }
+
+async function openAsg(id) {
+    activeAsgId = id; renderAsgPanel(); renderDetail();
+    const a = asgById(id), c = a && classById(a.classId);
+    if (a && c && c.role === 'student' && !(mySub(a) && mySub(a).viewedAt)) {
+        const r = await dbAssignmentView({ classId: a.classId, id });
+        if (r && r.sub) { (AS.subs[id] = AS.subs[id] || {})[AS.me.toLowerCase()] = r.sub; }
+    }
+    if (c && c.role === 'teacher') await ensureNames();
+    if (activeAsgId === id) renderDetail();
+}
+async function ensureNames() {
+    if (_names) return;
+    _names = {};
+    try { (await dbGetAccounts()).forEach(a => { _names[String(a.username).toLowerCase()] = a.name || a.username; }); } catch (e) {}
+}
+const nameOf = u => (_names && _names[String(u).toLowerCase()]) || u;
+
+function renderDetail() {
+    const panel = document.getElementById('content-panel'), a = asgById(activeAsgId), c = a && classById(a.classId);
+    if (!a || !c) { panel.innerHTML = '<div id="content-placeholder">// SELECT AN ASSIGNMENT //</div>'; return; }
+    const isT = c.role === 'teacher';
+    let head, body = '';
+    if (isT) {
+        head = `<button class="asg-btn" onclick="openAsgModal('${a.id}')">EDIT</button><button class="asg-btn" onclick="deleteAsg('${a.id}')">DELETE</button>`;
+    } else {
+        const st = asgState(a), done = st === 'turned_in';
+        head = `<span class="asg-nf-wrap"><button class="asg-btn asg-nf-btn" type="button" onclick="toggleNfPop('asg-s-nf', event)">${(window.PortalIcons && PortalIcons.svg('bell')) || ''}NOTIFY ACTIVITY</button><div class="asg-nf-pop down" id="asg-s-nf" onclick="event.stopPropagation()">${studentNfHtml(a)}</div></span><button class="asg-btn" ${done ? 'disabled' : ''} onclick="turnIn('${a.id}')">TURN IN</button><button class="asg-btn" ${done ? '' : 'disabled'} onclick="turnOut('${a.id}')">TURN OUT</button>`;
+        const s = mySub(a);
+        body += `<div><span class="asg-badge st-${st}">${STATE_LABEL[st]}</span>${done ? `<span class="asg-meta">Turned in ${esc(fmtDue(s.turnedAt))}${s.late ? ' (late)' : ''}</span>` : ''}</div>`;
+        if (done && s.returned) body += `<div class="info-block" style="border-color:#19d3c5;"><div class="info-block-title" style="color:#19d3c5;">RETURNED BY ${esc((c.teacher || 'YOUR TEACHER').toUpperCase())}</div><div class="info-block-body">${s.returned.mark ? `<div><b>Mark:</b> ${esc(s.returned.mark)}</div>` : ''}${s.returned.comment ? `<div style="white-space:pre-wrap;margin-top:6px;">${esc(s.returned.comment)}</div>` : (s.returned.mark ? '' : '<span class="asg-none">// NO MARK OR COMMENT //</span>')}<div class="asg-meta" style="margin-top:6px;">${esc(fmtDue(s.returned.at))}</div></div></div>`;
+    }
+    body += `<div class="info-block"><div class="info-block-title">DESCRIPTION</div><div class="info-block-body" style="white-space:pre-wrap;">${a.description ? esc(a.description) : '<span class="asg-none">// NO DESCRIPTION //</span>'}</div></div>`;
+    body += `<div class="info-block"><div class="info-block-title">RESOURCES</div><div class="asg-files">${fileLinks(a.resources)}</div></div>`;
+    if (isT) {
+        body += `<div class="info-block"><div class="info-block-title">STUDENT WORK</div><div class="asg-files">${fileLinks(a.work)}</div></div>`;
+        body += rosterHtml(a, c);
+    } else {
+        const done = asgState(a) === 'turned_in', mine = getWork(a);
+        body += `<div class="info-block"><div class="info-block-title">STUDENT WORK</div>`
+            + ((a.work && a.work.length) ? `<div class="asg-sub">FROM YOUR TEACHER</div><div class="asg-files">${fileLinks(a.work)}</div>` : '')
+            + `<div class="asg-sub">YOUR WORK</div><div class="asg-files">` + (mine.length ? mine.map((f, i) => `<span class="asg-chip">${fileLinks([f])}${done ? '' : `<button class="asg-x" title="Remove" aria-label="Remove" onclick="removeWork('${a.id}',${i})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`}</span>`).join('') : '<div class="asg-none">// NO FILES ADDED //</div>') + `</div>`
+            + (done ? '<div class="asg-meta" style="margin-top:8px;">Turn this out to change your work.</div>' : `<button class="asg-btn" style="margin-top:10px;align-self:flex-start;" onclick="addWork('${a.id}')">ADD FILE</button>`) + `</div>`;
+    }
+    panel.innerHTML = `<div id="content-header" style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;"><div><div id="content-header-name">${esc(a.name)}</div><div id="content-header-sub">${esc(c.name)} &nbsp;|&nbsp; DUE ${esc(fmtDue(a.due))}</div></div><div class="asg-head-btns">${head}</div></div><div id="content-body">${body}</div>`;
+    panel.querySelectorAll('.asg-rf').forEach(b => b.onclick = () => { _rosterFilter = b.dataset.f; renderDetail(); });
+}
+function rosterHtml(a, c) {
+    const students = (c.students || []).slice().sort((x, y) => nameOf(x).localeCompare(nameOf(y)));
+    const counts = { all: students.length, not_viewed: 0, viewed: 0, overdue: 0, turned_in: 0 };
+    students.forEach(u => counts[rosterState(a, u)]++);
+    const chips = [['all', 'ALL'], ['not_viewed', 'NOT VIEWED'], ['viewed', 'VIEWED'], ['overdue', 'OVERDUE'], ['turned_in', 'TURNED IN']]
+        .map(([k, l]) => `<button class="asg-f asg-rf${_rosterFilter === k ? ' on' : ''}" data-f="${k}">${l} (${counts[k]})</button>`).join('');
+    const rows = students.filter(u => _rosterFilter === 'all' || rosterState(a, u) === _rosterFilter).map(u => {
+        const st = rosterState(a, u), s = (AS.subs[a.id] || {})[u.toLowerCase()];
+        return `<div class="asg-row"><div class="asg-row-top"><div>${esc(nameOf(u))} <span class="asg-meta">${esc(u)}</span></div><div><span class="asg-badge st-${st}">${STATE_LABEL[st]}</span>${st === 'turned_in' ? `<span class="asg-meta">${esc(fmtDue(s.turnedAt))}${s.late ? ' (late)' : ''}</span>` : ''}${st === 'turned_in' && s.returned ? `<span class="asg-badge" style="margin-left:8px;border-color:#19d3c5;color:#19d3c5;">RETURNED${s.returned.mark ? ': ' + esc(s.returned.mark) : ''}</span>` : ''}${st === 'turned_in' ? `<button class="asg-btn asg-small" style="margin-left:8px;" onclick="openRet('${a.id}','${esc(u)}')">${s.returned ? 'RETURN AGAIN' : 'RETURN'}</button>` : ''}</div></div>${st === 'turned_in' ? `<div class="asg-files" style="margin-top:6px;">${fileLinks(s.files)}</div>` : ''}${st === 'turned_in' && s.returned && s.returned.comment ? `<div class="asg-meta" style="margin-top:6px;white-space:pre-wrap;">Your comment: ${esc(s.returned.comment)}</div>` : ''}</div>`;
+    }).join('') || '<div class="asg-none">// NO STUDENTS //</div>';
+    return `<div class="info-block"><div class="info-block-title">STUDENTS (${students.length})</div><div class="asg-rfs">${chips}</div><div>${rows}</div></div>`;
+}
+
+// ── Return work (teacher) ──
+let _ret = null;
+function openRet(id, user) {
+    const a = asgById(id); if (!a) return;
+    const s = (AS.subs[id] || {})[String(user).toLowerCase()] || {}, r = s.returned || {};
+    _ret = { id, user };
+    document.getElementById('asg-ret-who').textContent = nameOf(user) + ' (' + user + ') - ' + a.name;
+    document.getElementById('asg-ret-mark').value = r.mark || ''; document.getElementById('asg-ret-comment').value = r.comment || '';
+    document.getElementById('asg-ret-err').textContent = ''; document.getElementById('asg-ret').classList.add('open');
+}
+function closeRet() { document.getElementById('asg-ret').classList.remove('open'); _ret = null; }
+async function sendRet() {
+    if (!_ret) return; const a = asgById(_ret.id); if (!a) return;
+    const btn = document.getElementById('asg-ret-send'); btn.disabled = true;
+    const r = await dbAssignmentReturn({ classId: a.classId, id: _ret.id, student: _ret.user, mark: document.getElementById('asg-ret-mark').value.trim(), comment: document.getElementById('asg-ret-comment').value.trim() });
+    btn.disabled = false;
+    if (!r || r.error) { document.getElementById('asg-ret-err').textContent = (r && r.error) || 'Could not return it.'; return; }
+    (AS.subs[_ret.id] = AS.subs[_ret.id] || {})[String(_ret.user).toLowerCase()] = r.sub;
+    closeRet(); asgToast('Returned.'); renderDetail();
+}
+
+// ── Student actions ──
+async function addWork(id) {
+    const a = asgById(id); if (!a) return;
+    const have = getWork(a), picked = await pickFiles(have.map(f => f.id));
+    if (picked) { setDraft(a, picked); renderDetail(); }
+}
+function removeWork(id, i) { const a = asgById(id); if (!a) return; const w = getWork(a).slice(); w.splice(i, 1); setDraft(a, w); renderDetail(); }
+async function turnIn(id) {
+    const a = asgById(id), c = a && classById(a.classId); if (!a || !c) return;
+    const work = getWork(a);
+    if (!work.length && !await portalConfirm('Turn in with no files attached?')) return;
+    if (work.length && !await portalConfirm('Turn in ' + work.length + ' file' + (work.length === 1 ? '' : 's') + '? ' + (c.teacher || 'Your teacher') + ' will be able to open them.')) return;
+    try {
+        const mine = new Map((await allMyFiles()).map(f => [f.id, f]));
+        for (const w of work) { const row = mine.get(w.id); if (!row) throw new Error('"' + w.title + '" could not be found in your files.'); await shareFile(row, [c.teacher]); }
+    } catch (e) { asgToast(e.message || 'Could not share your files.'); return; }
+    const r = await dbAssignmentTurnIn({ classId: a.classId, id, files: work.map(w => w.id) });
+    if (r.error) { asgToast(r.error); return; }
+    (AS.subs[id] = AS.subs[id] || {})[AS.me.toLowerCase()] = r.sub;
+    try { localStorage.removeItem(draftKey(a)); } catch (e) {}
+    asgToast('Turned in.'); renderAsgPanel(); renderDetail();
+}
+async function turnOut(id) {
+    const a = asgById(id); if (!a) return;
+    const r = await dbAssignmentTurnOut({ classId: a.classId, id });
+    if (r.error) { asgToast(r.error); return; }
+    if (r.sub) { setDraft(a, r.sub.files || []); (AS.subs[id] = AS.subs[id] || {})[AS.me.toLowerCase()] = r.sub; }
+    asgToast('Turned out. You can change your work and turn it in again.'); renderAsgPanel(); renderDetail();
+}
+
+// ── Files: a student's / teacher's own files, and sharing them ──
+async function allMyFiles() {
+    try { await PortalFiles.syncFromServer(); } catch (e) {}
+    const me = AS.me.toLowerCase(), map = new Map(), ok = f => f.fileType !== 'folder' && f.fileType !== 'plce' && f.fileType !== 'trash';
+    PortalFiles.getFiles().forEach(f => { if (String(f.owner).toLowerCase() === me && ok(f)) map.set(f.id, f); });
+    try { (await portalPrivateFiles.getAll(AS.me)).forEach(f => { if (ok(f) && !map.has(f.id)) map.set(f.id, Object.assign({}, f, { __local: true })); }); } catch (e) {}
+    return [...map.values()].sort((x, y) => String(x.title).localeCompare(String(y.title)));
+}
+// Private files only exist on this device. To hand one in (or give it to a class) it is put online, shared with just those people.
+async function shareFile(row, users) {
+    const have = row.sharedWith || [], add = users.filter(u => !have.some(h => String(h).toLowerCase() === String(u).toLowerCase()));
+    if (!add.length && !row.__local) return;
+    const f = Object.assign({}, row); delete f.__local;
+    f.sharedWith = have.concat(add); if (f.visibility !== 'public') f.visibility = 'shared';
+    // The server only accepts a fixed list of file types, so derive one from the extension if the stored one is not on it.
+    if (!['word', 'excel', 'ppt', 'text', 'image', 'upload', 'other'].includes(f.fileType)) f.fileType = PortalFiles.typeForExt((/\.([a-z0-9]+)$/i.exec(f.title || '') || [])[1]);
+    if (PortalFiles.tooBigForServer(f)) throw new Error('"' + f.title + '" is too big to share online.');
+    window.__SB_LAST_ERROR = null;
+    try { if (row.__local) await PortalFiles.promote(f); else await PortalFiles.saveOne(f); }
+    catch (e) { const why = window.__SB_LAST_ERROR && window.__SB_LAST_ERROR.message; throw new Error('Could not share "' + f.title + '"' + (why ? ': ' + why : '. ' + (e.message || ''))); }
+}
+let _pick = null;
+async function pickFiles(preselected) {
+    const files = await allMyFiles();
+    return new Promise(resolve => {
+        _pick = { files, sel: new Set(preselected || []), resolve };
+        document.getElementById('asg-pick-q').value = '';
+        renderPick(); document.getElementById('asg-pick').classList.add('open');
+        document.getElementById('asg-pick-q').focus();
+    });
+}
+function renderPick() {
+    if (!_pick) return;
+    const q = document.getElementById('asg-pick-q').value.toLowerCase().trim(), box = document.getElementById('asg-pick-list');
+    const list = _pick.files.filter(f => !q || String(f.title).toLowerCase().includes(q));
+    if (!list.length) { box.innerHTML = '<div class="empty-msg">// NO FILES //</div>'; return; }
+    box.innerHTML = '';
+    list.forEach(f => {
+        const l = document.createElement('label'); l.className = 'asg-pickrow';
+        l.innerHTML = `<input type="checkbox" ${_pick.sel.has(f.id) ? 'checked' : ''}> <span>${esc(f.title)}</span>`;
+        l.querySelector('input').onchange = e => { e.target.checked ? _pick.sel.add(f.id) : _pick.sel.delete(f.id); };
+        box.appendChild(l);
+    });
+}
+function closePick(ok) {
+    if (!_pick) return; const p = _pick; _pick = null;
+    document.getElementById('asg-pick').classList.remove('open');
+    p.resolve(ok ? p.files.filter(f => p.sel.has(f.id)).map(f => ({ id: f.id, title: f.title, type: f.fileType })) : null);
+}
+
+// ── Teacher: create / edit / delete ──
+let _m = null;
+function openAsgModal(editId) {
+    const a = editId ? asgById(editId) : null, teach = AS.classes.filter(c => c.role === 'teacher');
+    if (!teach.length) { asgToast('You are not the teacher of any class yet.'); return; }
+    const dflt = classById(activeClassId) && classById(activeClassId).role === 'teacher' ? activeClassId : teach[0].id;
+    _m = { notify: { turnedIn: !(a && a.notify && a.notify.turnedIn === false), missed: !(a && a.notify && a.notify.missed === false) }, editId: a ? a.id : null, res: a ? (a.resources || []).slice() : [], work: a ? (a.work || []).slice() : [] };
+    document.getElementById('asg-m-title').textContent = a ? 'EDIT ASSIGNMENT' : 'NEW ASSIGNMENT';
+    document.getElementById('asg-m-save').textContent = a ? 'SAVE' : 'CREATE';
+    const sel = document.getElementById('asg-m-class');
+    sel.innerHTML = teach.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+    sel.value = a ? a.classId : dflt; sel.disabled = !!a;
+    document.getElementById('asg-m-name').value = a ? a.name : '';
+    document.getElementById('asg-m-desc').value = a ? a.description || '' : '';
+    const d = a ? new Date(a.due) : (() => { const t = new Date(); t.setDate(t.getDate() + 1); t.setHours(23, 59, 0, 0); return t; })();
+    const p2 = n => String(n).padStart(2, '0');
+    document.getElementById('asg-m-due').value = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`;
+    document.getElementById('asg-m-err').textContent = '';
+    renderModalFiles(); renderTeacherNf(); document.getElementById('asg-modal').classList.add('open');
+    document.getElementById('asg-m-name').focus();
+}
+// ── Notify activity popovers ──
+function nfRow(label, checked, onchange) {
+    return `<label class="asg-nf-row"><span>${label}</span><span class="toggle-switch"><input type="checkbox" ${checked ? 'checked' : ''} onchange="${onchange}"><span class="toggle-slider"></span></span></label>`;
+}
+function renderTeacherNf() {
+    const el = document.getElementById('asg-m-nf'); if (!el || !_m) return;
+    el.innerHTML = '<div class="asg-nf-title">// TELL ME WHEN //</div>' +
+        nfRow('A student turns it in<br><span style="color:var(--portal-gray-text);">on time or late</span>', _m.notify.turnedIn, "_m.notify.turnedIn=this.checked") +
+        nfRow('Students have NOT turned it in<br><span style="color:var(--portal-gray-text);">once the due date passes</span>', _m.notify.missed, "_m.notify.missed=this.checked");
+}
+function studentNfHtml(a) {
+    const p = (AS.prefs && AS.prefs[a.id]) || { monday: true, overdue: true };
+    return '<div class="asg-nf-title">// REMIND ME //</div>' +
+        nfRow('On the Monday of the week it is due<br><span style="color:var(--portal-gray-text);">with the due date</span>', p.monday, `setStudentNf('${a.id}','monday',this.checked)`) +
+        nfRow('When it is past due<br><span style="color:var(--portal-gray-text);">and still not turned in</span>', p.overdue, `setStudentNf('${a.id}','overdue',this.checked)`) +
+        '<div class="asg-nf-note">You are always notified when a new assignment is added to you.</div>';
+}
+async function setStudentNf(id, k, on) {
+    const a = asgById(id); if (!a) return;
+    AS.prefs = AS.prefs || {}; AS.prefs[id] = Object.assign({ monday: true, overdue: true }, AS.prefs[id]); AS.prefs[id][k] = !!on;
+    const r = await dbAssignmentNotifyPrefs({ classId: a.classId, id, [k]: !!on });
+    if (r && r.error) { AS.prefs[id][k] = !on; asgToast(r.error); const el = document.getElementById('asg-s-nf'); if (el) el.innerHTML = studentNfHtml(a); }
+}
+function toggleNfPop(id, ev) {
+    if (ev) ev.stopPropagation();
+    const el = document.getElementById(id), was = el.classList.contains('open');
+    document.querySelectorAll('.asg-nf-pop.open').forEach(x => x.classList.remove('open'));
+    if (!was) el.classList.add('open');
+}
+document.addEventListener('click', () => document.querySelectorAll('.asg-nf-pop.open').forEach(x => x.classList.remove('open')));
+
+function closeAsgModal() { document.getElementById('asg-modal').classList.remove('open'); _m = null; }
+function renderModalFiles() {
+    if (!_m) return;
+    [['res', 'asg-m-res'], ['work', 'asg-m-work']].forEach(([k, id]) => {
+        const el = document.getElementById(id);
+        el.innerHTML = _m[k].length ? _m[k].map((f, i) => `<span class="asg-chip"><span class="asg-file">${esc(f.title)}</span><button class="asg-x" title="Remove" aria-label="Remove" data-k="${k}" data-i="${i}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span>`).join('') : '<span class="asg-none">// NONE //</span>';
+        el.querySelectorAll('.asg-x').forEach(b => b.onclick = () => { _m[b.dataset.k].splice(+b.dataset.i, 1); renderModalFiles(); });
+    });
+}
+async function modalAddFiles(k) { const p = await pickFiles(_m[k].map(f => f.id)); if (p && _m) { _m[k] = p; renderModalFiles(); } }
+async function saveAsgModal() {
+    const err = document.getElementById('asg-m-err'), btn = document.getElementById('asg-m-save');
+    const classId = document.getElementById('asg-m-class').value, name = document.getElementById('asg-m-name').value.trim(), desc = document.getElementById('asg-m-desc').value.trim();
+    const dueVal = document.getElementById('asg-m-due').value, due = dueVal ? new Date(dueVal).getTime() : NaN;
+    if (!name) { err.textContent = 'Enter a name for the assignment.'; return; }
+    if (!Number.isFinite(due)) { err.textContent = 'Choose a turn in date.'; return; }
+    const c = classById(classId); btn.disabled = true; err.textContent = '';
+    try {
+        // Students need to be able to open the files, so each one is shared with the class first.
+        const mine = new Map((await allMyFiles()).map(f => [f.id, f]));
+        for (const f of _m.res.concat(_m.work)) { const row = mine.get(f.id); if (!row) throw new Error('"' + f.title + '" could not be found in your files.'); await shareFile(row, c.students || []); }
+        const r = await dbAssignmentSave({ classId, id: _m.editId || undefined, name, description: desc, due, notify: _m.notify, resources: _m.res.map(f => f.id), work: _m.work.map(f => f.id) });
+        if (r.error) throw new Error(r.error);
+        await loadAssignments(); activeAsgId = r.assignment.id; if (!activeClassId || activeClassId !== classId) { /* keep the current class selection */ }
+        _filt.teacher = teacherState(asgById(r.assignment.id), classById(classId));
+        closeAsgModal(); buildSidebarTabs(); renderAsgPanel(); await ensureNames(); renderDetail();
+    } catch (e) { err.textContent = e.message || 'Could not save the assignment.'; }
+    btn.disabled = false;
+}
+async function deleteAsg(id) {
+    const a = asgById(id); if (!a || !await portalConfirm('Delete "' + a.name + '" and every hand-in for it? This cannot be undone.')) return;
+    const r = await dbAssignmentDelete({ classId: a.classId, id });
+    if (r.error) { asgToast(r.error); return; }
+    await loadAssignments(); activeAsgId = null; renderAsgPanel(); renderDetail(); asgToast('Assignment deleted.');
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (_pick) closePick(false); else if (_m) closeAsgModal(); } });
+
+// ── TAB SWITCH (lazy-loads that year's curriculum data fragment) ──────────────
+async function switchTab(tab) {
+    if (canAccessTab(tab) === 'locked') return;
+    activeTab = tab;
+    activeSubject = null;
+    activeSection = null;
+    buildSidebarTabs();
+    const state = getTabState(tab);
+    const suffix = state === 'archived' ? ' — ARCHIVED' : state === 'current' ? ' — CURRENT' : '';
+    document.getElementById("subject-panel-label").innerText = TAB_LABELS[tab] + suffix;
+    document.getElementById("content-panel").innerHTML = '<div id="content-placeholder">// SELECT A SUBJECT //</div>';
+    document.getElementById("subject-list").innerHTML = '<div class="empty-msg">// LOADING... //</div>';
+
+    // Only fetch this year's curriculum data if we haven't already cached it
+    if (!SUBJECTS[tab]) {
+        await portalLoadFragment(TAB_FRAGMENT[tab], '#section-init');
+    }
+    renderSubjectList();
+}
+
+function renderSubjectList() {
+    const list = document.getElementById("subject-list");
+    list.innerHTML = "";
+    const data = SUBJECTS[activeTab];
+    if (!data) return;
+    if (data.core && data.core.length > 0) {
+        const hdr = document.createElement("div");
+        hdr.style = "padding:8px 14px;font-size:10px;letter-spacing:2px;color:var(--portal-green);border-bottom:1px solid color-mix(in srgb, var(--portal-green) 15%, transparent);background:var(--portal-bg,#000);opacity:0.8;";
+        hdr.innerText = "// CORE SUBJECTS";
+        list.appendChild(hdr);
+        data.core.forEach((s, i) => {
+            const div = document.createElement("div");
+            div.className = "subject-item" + (activeSection === "core" && activeSubject === i ? " active" : "");
+            div.onclick = () => openSubject("core", i);
+            div.innerHTML = `<div class="subject-name">${portalEscape(s.name)}</div><div class="subject-tag">${portalEscape(s.tag)}</div>`;
+            list.appendChild(div);
+        });
+    }
+    if (data.electives && data.electives.length > 0) {
+        const hdr = document.createElement("div");
+        hdr.style = "padding:8px 14px;font-size:10px;letter-spacing:2px;color:#ffcc00;border-bottom:1px solid color-mix(in srgb, var(--portal-green) 15%, transparent);border-top:1px solid #111;background:var(--portal-bg,#000);opacity:0.8;margin-top:4px;";
+        hdr.innerText = activeTab === "certs" ? "// CERTIFICATES" : "// ELECTIVES";
+        list.appendChild(hdr);
+        data.electives.forEach((s, i) => {
+            const div = document.createElement("div");
+            div.className = "subject-item" + (activeSection === "elective" && activeSubject === i ? " active" : "");
+            div.onclick = () => openSubject("elective", i);
+            div.innerHTML = `<div class="subject-name">${portalEscape(s.name)}</div><div class="subject-tag">${portalEscape(s.tag)}</div>`;
+            list.appendChild(div);
+        });
+    }
+}
+
+// ── TUTOR RESOURCES ───────────────────────────────────────────────────────────
+function getTutorResources() { return JSON.parse(localStorage.getItem('portalTutorResources')) || []; }
+function saveTutorResources(r) { if (window.DB) DB.save('portalTutorResources', r); else localStorage.setItem('portalTutorResources', JSON.stringify(r)); }
+
+// Converts a raw Supabase row (snake_case) into the camelCase shape used
+// throughout this file.
+function _normalizeTutorResourceRow(row) {
+    return {
+        id: row.id, subjectKey: row.subject_key, title: row.title || 'Untitled',
+        fileName: row.file_name || '', fileData: row.file_data || '',
+        term: row.term || '', week: row.week || '', lesson: row.lesson || '',
+        uploadedBy: row.uploaded_by || 'unknown', uploadedAt: row.uploaded_at || Date.now()
+    };
+}
+
+// Pulls the current resource set from Supabase and refreshes the local
+// cache — this previously never happened at all (see assets/js/core/db.js), so a teacher's
+// upload only ever reached their own device. Runs once per page load (not on
+// every subject click) to keep egress down, same TTL-once philosophy used
+// elsewhere in this app.
+let _tutorResourcesSynced = false;
+async function _syncTutorResourcesFromServer() {
+    if (_tutorResourcesSynced) return false;
+    _tutorResourcesSynced = true;
+    if (!(window.DB && typeof dbGetTutorResources === 'function')) return false;
+    try {
+        const rows = await dbGetTutorResources();
+        localStorage.setItem('portalTutorResources', JSON.stringify(rows.map(_normalizeTutorResourceRow)));
+        return true;
+    } catch (e) { console.warn('Portal tutor resources sync failed (showing last-known cache):', e); return false; }
+}
+function getSubjectKey(tab, section, index) { return `${tab}_${section}_${index}`; }
+
+function renderResources(subjectKey) {
+    const isTeacherUser = currentUserData && currentUserData.role === 'teacher';
+    const isAdminUser = currentUserData && Array.isArray(currentUserData.access) && currentUserData.access.includes('Admin');
+    const resources = getTutorResources().filter(r => r.subjectKey === subjectKey);
+    const block = document.getElementById('resources-block');
+    if (!block) return;
+
+    let html = `<div class="info-block-title">TUTOR RESOURCES</div>`;
+
+    if (isTeacherUser) {
+        const safeKey = subjectKey.replace(/[^a-z0-9]/gi,'_');
+        html += `
+        <div id="upload-area" style="border:2px dashed #1a3a1a;padding:16px;text-align:center;cursor:pointer;transition:0.15s;"
+             ondragover="event.preventDefault();this.style.borderColor='var(--portal-green)'"
+             ondragleave="this.style.borderColor='#1a3a1a'"
+             ondrop="handleResourceDrop(event,'${subjectKey}')"
+             onclick="document.getElementById('res-file-input-${safeKey}').click()">
+            <div style="font-size:11px;letter-spacing:2px;color:#2a5a2a;">📁 DRAG & DROP OR CLICK TO UPLOAD</div>
+        </div>
+        <input type="file" id="res-file-input-${safeKey}" style="display:none" accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,.gif,.mp4,.pptx,.xlsx" onchange="handleResourceSelect(event,'${subjectKey}')"/>
+        <div id="upload-meta-${safeKey}" style="display:none;flex-direction:column;gap:8px;padding:10px;border:1px solid #1a1a1a;">
+            <div style="font-size:10px;letter-spacing:1.5px;color:var(--portal-green-soft);">RESOURCE DETAILS</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <select id="res-term" style="padding:6px 10px;background:#050505;border:1px solid var(--portal-green);color:var(--portal-green);font-size:12px;outline:none;cursor:pointer;">
+                    <option value="">TERM...</option><option>Term 1</option><option>Term 2</option><option>Term 3</option><option>Term 4</option>
+                </select>
+                <select id="res-week" style="padding:6px 10px;background:#050505;border:1px solid var(--portal-green);color:var(--portal-green);font-size:12px;outline:none;cursor:pointer;">
+                    <option value="">WEEK...</option>${[...Array(10)].map((_,i)=>`<option>Week ${i+1}</option>`).join('')}
+                </select>
+                <select id="res-lesson" style="padding:6px 10px;background:#050505;border:1px solid var(--portal-green);color:var(--portal-green);font-size:12px;outline:none;cursor:pointer;">
+                    <option value="">LESSON...</option><option>Lesson 1</option><option>Lesson 2</option><option>Lesson 3</option><option>Lesson 4</option><option>Lesson 5</option>
+                </select>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+                <span id="res-pending-name" style="font-size:11px;color:var(--portal-gray-text);flex:1;"></span>
+                <button onclick="confirmResourceUpload('${subjectKey}')" style="padding:7px 14px;background:var(--portal-green);color:#000;border:none;font-size:11px;font-weight:bold;letter-spacing:1.5px;cursor:pointer;">▶ UPLOAD</button>
+                <button onclick="cancelResourceUpload('${safeKey}')" style="padding:7px 14px;background:transparent;border:1px solid #333;color:#666;font-size:11px;cursor:pointer;">✕</button>
+            </div>
+        </div>`;
+    }
+
+    if (resources.length === 0) {
+        html += `<div class="coming-soon"><div class="coming-soon-icon">📂</div><div class="coming-soon-text">// NO RESOURCES YET //</div></div>`;
+    } else {
+        const grouped = {};
+        resources.forEach(r => {
+            const t = r.term || 'No Term', w = r.week || 'No Week';
+            if (!grouped[t]) grouped[t] = {};
+            if (!grouped[t][w]) grouped[t][w] = [];
+            grouped[t][w].push(r);
+        });
+        html += `<div style="display:flex;flex-direction:column;gap:12px;">`;
+        Object.keys(grouped).sort().forEach(term => {
+            html += `<div style="border-left:2px solid var(--portal-green);padding-left:12px;">
+                <div style="font-size:10px;letter-spacing:2px;color:var(--portal-green);margin-bottom:6px;">${term}</div>`;
+            Object.keys(grouped[term]).sort().forEach(week => {
+                html += `<div style="margin-bottom:8px;">
+                    <div style="font-size:10px;letter-spacing:1.5px;color:var(--portal-gray-text);margin-bottom:4px;">${week}</div>`;
+                grouped[term][week].forEach(r => {
+                    const canDel = isAdminUser || (isTeacherUser && r.uploadedBy === currentUserData.username);
+                    html += `<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid #1a1a1a;background:#030303;margin-bottom:4px;">
+                        <span style="font-size:18px;">📄</span>
+                        <div style="flex:1;">
+                            <div style="font-size:12px;color:var(--portal-green);">${portalEscape(r.title)}</div>
+                            <div style="font-size:10px;color:var(--portal-gray-text);">${portalEscape(r.lesson || '')} · ${portalEscape(r.fileName)} · by ${portalEscape(r.uploadedBy)}</div>
+                        </div>
+                        <a href="${(typeof r.fileData==='string'&&/^data:[a-zA-Z0-9+\/]+;base64,/.test(r.fileData))?r.fileData:'#'}" download="${portalEscape(r.fileName)}" style="padding:4px 10px;border:1px solid var(--portal-green);color:var(--portal-green);font-size:10px;letter-spacing:1px;text-decoration:none;cursor:pointer;">⬇ SAVE</a>
+                        ${canDel ? `<button onclick="deleteResource('${r.id}')" style="padding:4px 8px;border:1px solid var(--portal-red);color:var(--portal-red);background:transparent;font-size:10px;cursor:pointer;">✕</button>` : ''}
+                    </div>`;
+                });
+                html += `</div>`;
+            });
+            html += `</div>`;
+        });
+        html += `</div>`;
+    }
+    block.innerHTML = html;
+}
+
+let pendingResourceFile = null;
+let pendingResourceSubjectKey = null;
+
+function handleResourceDrop(event, subjectKey) {
+    event.preventDefault();
+    document.getElementById('upload-area').style.borderColor = '#1a3a1a';
+    const file = event.dataTransfer.files[0];
+    if (file) showResourceMeta(file, subjectKey);
+}
+
+function handleResourceSelect(event, subjectKey) {
+    const file = event.target.files[0];
+    if (file) showResourceMeta(file, subjectKey);
+}
+
+function showResourceMeta(file, subjectKey) {
+    pendingResourceFile = file;
+    pendingResourceSubjectKey = subjectKey;
+    const safeKey = subjectKey.replace(/[^a-z0-9]/gi,'_');
+    document.getElementById('res-pending-name').innerText = file.name;
+    const metaDiv = document.getElementById(`upload-meta-${safeKey}`);
+    metaDiv.style.display = 'flex';
+}
+
+function cancelResourceUpload(safeKey) {
+    pendingResourceFile = null;
+    document.getElementById(`upload-meta-${safeKey}`).style.display = 'none';
+}
+
+function confirmResourceUpload(subjectKey) {
+    if (!pendingResourceFile) return;
+    const term = document.getElementById('res-term').value;
+    const week = document.getElementById('res-week').value;
+    const lesson = document.getElementById('res-lesson').value;
+    if (!term || !week || !lesson) { portalToast('Please select Term, Week and Lesson.'); return; }
+
+    const ALLOWED_TYPES = ['application/pdf','application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.ms-powerpoint',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'application/vnd.ms-excel',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'text/plain','image/png','image/jpeg','image/gif','image/webp'];
+    const ALLOWED_EXTS = ['pdf','doc','docx','ppt','pptx','xls','xlsx','txt','png','jpg','jpeg','gif','webp'];
+    const ext = pendingResourceFile.name.split('.').pop().toLowerCase();
+    const type = pendingResourceFile.type;
+    if (!ALLOWED_EXTS.includes(ext) || (!ALLOWED_TYPES.includes(type) && type !== '')) {
+        portalToast('File type not allowed. Permitted: PDF, Word, PowerPoint, Excel, plain text, images.'); return;
+    }
+    if (pendingResourceFile.size > 5 * 1024 * 1024) { portalToast('File too large. Maximum size is 5MB.'); return; }
+
+    const reader = new FileReader();
+    reader.onload = function (e) {
+        const dataUri = e.target.result;
+        if (typeof dataUri !== 'string' || !/^data:[a-zA-Z0-9+/]+;base64,/.test(dataUri)) { portalToast('File could not be read safely.'); return; }
+        const resources = getTutorResources();
+        resources.push({
+            id: Date.now().toString(), subjectKey,
+            title: pendingResourceFile.name.replace(/\.[^.]+$/, ''),
+            fileName: pendingResourceFile.name, fileData: dataUri,
+            term, week, lesson, uploadedBy: currentUserData.username, uploadedAt: Date.now()
+        });
+        saveTutorResources(resources);
+        pendingResourceFile = null;
+        renderResources(subjectKey);
+    };
+    reader.readAsDataURL(pendingResourceFile);
+}
+
+async function deleteResource(id) {
+    if (!await portalConfirm('Delete this resource?')) return;
+    saveTutorResources(getTutorResources().filter(r => r.id !== id));
+    renderResources(pendingResourceSubjectKey || '');
+}
+
+function openSubject(section, index) {
+    activeSection = section;
+    activeSubject = index;
+    renderSubjectList();
+    const s = SUBJECTS[activeTab][section === "core" ? "core" : "electives"][index];
+    const panel = document.getElementById("content-panel");
+    const isCore = section === "core";
+    const topicBadges = s.topics.map(t => `<span class="info-badge${isCore ? "" : " gold"}">${t}</span>`).join("");
+    const subjectKey = getSubjectKey(activeTab, section, index);
+
+    panel.innerHTML = `
+        <div id="content-header">
+            <div id="content-header-name">${portalEscape(s.name).toUpperCase()}</div>
+            <div id="content-header-sub">${isCore ? "Core Subject" : activeTab === "certs" ? "VET Certificate" : "Elective"} &nbsp;·&nbsp; ${s.tag}</div>
+        </div>
+        <div id="content-body">
+            <div class="info-block">
+                <div class="info-block-title">OVERVIEW</div>
+                <div class="info-block-body">${s.description}</div>
+            </div>
+            <div class="info-block">
+                <div class="info-block-title">KEY TOPICS</div>
+                <div class="info-block-body">${topicBadges}</div>
+            </div>
+            <div class="info-block" id="resources-block"></div>
+        </div>
+    `;
+    renderResources(subjectKey);
+    _syncTutorResourcesFromServer().then(updated => { if (updated) renderResources(subjectKey); });
+}
+
+// ── INIT ───────────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', async function () {
+    if (window.DB) await DB._initPromise;
+
+    const username = localStorage.getItem("loggedInUser");
+    if (!username) { window.location.href = "index.html"; return; }
+
+    if (window.portalLocalStore) {
+        const storeState = await portalLocalStore.init(username);
+        if (storeState.needsReconfirm) portalLocalStore.showReconnectBanner();
+    }
+    // Previously gated on _access.includes('assignments') — but 'Assignments'
+    // was never added to the server's AREAS list (api/_lib/authz.js), and no
+    // admin UI anywhere offers granting it. No account could ever legitimately
+    // pass this check, so the tab was permission-denied for every user. This
+    // page is general curriculum content, not a staff tool — it doesn't need
+    // an access gate at all, same as the Information tab.
+    const _access = JSON.parse(localStorage.getItem('_portal_access') || '[]');
+    // Was dbGetAccount(username) — the 'accounts.lookup' staff directory op,
+    // which requires 'Lookup' access. Ordinary students don't have that, so
+    // this call 403'd for most users and silently fell back to a bare
+    // { username, access } object with no role/initial_grade/grade_year —
+    // meaning computeGrade() below always returned its grade-7 default
+    // regardless of the student's real grade. accounts.me needs no special
+    // permission and returns everything this page needs.
+    currentUserData = await dbGetMyAccount() || { username, access: _access };
+    userComputedGrade = computeGrade(currentUserData);
+    // Still compute which year tab corresponds to this student, but only to
+    // highlight/pre-select it visually further down — not to auto-load it.
+    let _suggestedTab = 'y7';
+    if (currentUserData.role !== 'teacher' && userComputedGrade !== 'graduated') {
+        const gradeToTab = {7:'y7',8:'y8',9:'y9',10:'y10',11:'y11',12:'y12'};
+        _suggestedTab = gradeToTab[userComputedGrade] || 'y7';
+    }
+    activeTab = null; // nothing is active until the user clicks a sidebar tab
+
+    portalInitNav();
+    portalInitImpersonationBanner();
+
+    await loadAssignments();
+    buildSidebarTabs();
+    renderAsgPanel();
+    renderDetail();
+    // No year's curriculum data loads automatically — sidebar renders with
+    // no tab marked active, and nothing is fetched until clicked.
+});
+</script>
+
+<!-- Hidden container — year fragments just populate SUBJECTS[tab], no visible markup -->
+<div id="section-init" style="display:none;"></div>
+
+<script src="assets/js/core/call_popup.js"></script>
+<script src="assets/js/core/portal_bottombar.js"></script>
+<script src="assets/js/core/portal_phone_panels.js"></script>
+<script src="assets/js/core/portal_polish.js"></script>
+</body>
+</html>

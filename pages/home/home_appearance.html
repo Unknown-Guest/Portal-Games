@@ -1,0 +1,260 @@
+<meta charset="utf-8">
+<div class="tab-panel">
+
+    <div>
+        <div class="page-title">APPEARANCE</div>
+        <div class="page-sub">// CUSTOMISE YOUR PORTAL THEME //</div>
+    </div>
+
+    <div class="form-card">
+        <div class="section-title">🎨 THEME COLOURS</div>
+        <div style="font-size:11px;color:var(--portal-green-soft);opacity:0.7;letter-spacing:1px;">Customise the site background and accent colour. Changes apply across all pages.</div>
+        <div class="color-row">
+            <div class="color-pick-wrap">
+                <label>BACKGROUND COLOUR</label>
+                <input type="color" id="theme-bg" value="#000000" oninput="previewTheme()"/>
+            </div>
+            <div class="color-pick-wrap">
+                <label>ACCENT COLOUR</label>
+                <input type="color" id="theme-accent" value="#ffffff" oninput="previewTheme()"/>
+            </div>
+        </div>
+        <div id="color-error"></div>
+        <div style="display:flex;gap:8px;">
+            <button class="save-btn" style="flex:1;" onclick="saveTheme()">▶ APPLY THEME</button>
+            <button class="save-btn" style="flex:1;opacity:0.6;" onclick="resetTheme()">↩ RESET DEFAULT</button>
+        </div>
+        <div class="status-msg" id="theme-status"></div>
+    </div>
+
+    <div class="form-card" id="ptabs-card">
+        <div class="section-title">PHONE BOTTOM BAR</div>
+        <div style="font-size:11px;color:var(--portal-green-soft);opacity:0.7;letter-spacing:1px;line-height:1.7;">Pick up to 4 pages for the bar at the bottom of your phone. Everything else lives under MORE. Only pages your account can open are listed. The choice is saved to your account.</div>
+        <div id="ptabs-list"></div>
+        <div class="status-msg" id="ptabs-status"></div>
+    </div>
+
+    <div class="form-card">
+        <div class="section-title">🖼 AVATAR</div>
+        <p style="font-size:11px;color:#aaa;letter-spacing:0.5px;line-height:1.7;margin-bottom:12px;">
+            Choose an image to show in your call tile instead of your initials.
+            Shown to everyone on a call with you, and as your read receipt in messages. Keep it under 500KB.
+        </p>
+
+        <!-- Preview -->
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:14px;">
+            <div id="avatar-preview-wrap" style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#2a3a5a,#1a2540);border:2px solid #2e3d5a;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:bold;color:#7a8eb5;letter-spacing:1px;font-family:'Courier New',monospace;overflow:hidden;flex-shrink:0;">
+                <span id="avatar-preview-initials"></span>
+                <img id="avatar-preview-img" style="display:none;width:100%;height:100%;object-fit:cover;" alt="Avatar preview"/>
+            </div>
+            <div style="font-size:10px;color:#666;letter-spacing:0.5px;line-height:1.8;">
+                This is how you appear<br>in everyone's call screen.
+            </div>
+        </div>
+
+        <input type="file" id="avatar-file-input" accept="image/*" style="display:none;" onchange="handleAvatarFile(event)"/>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="save-btn" style="flex:1;" onclick="document.getElementById('avatar-file-input').click()">📁 CHOOSE IMAGE</button>
+            <button class="save-btn" id="avatar-save-btn" style="flex:1;display:none;" onclick="saveAvatar()">▶ SAVE AVATAR</button>
+            <button class="save-btn" id="avatar-remove-btn" style="flex:1;opacity:0.6;display:none;" onclick="removeAvatar()">✕ REMOVE</button>
+        </div>
+        <div class="status-msg" id="avatar-status"></div>
+    </div>
+
+    <div style="height:20px;"></div>
+</div>
+
+<script>
+// ── THEME ─────────────────────────────────────────────────────────────────────
+function previewTheme() {
+    const bg = document.getElementById('theme-bg').value;
+    const accent = document.getElementById('theme-accent').value;
+    const errEl = document.getElementById('color-error');
+    errEl.innerText = (bg.toLowerCase() === accent.toLowerCase()) ? '⚠ Background and accent colour cannot be the same.' : '';
+}
+
+function _lum(hex) {
+    const h = hex.replace('#','');
+    const r = parseInt(h.substr(0,2),16), g = parseInt(h.substr(2,2),16), b = parseInt(h.substr(4,2),16);
+    return (0.299*r + 0.587*g + 0.114*b) / 255;
+}
+
+function applyThemeNow(bg, accent) {
+    document.documentElement.style.setProperty('--portal-bg', bg);
+    document.documentElement.style.setProperty('--portal-green', accent);
+    document.documentElement.style.setProperty('--portal-green-soft', accent);
+    document.documentElement.style.backgroundColor = bg;
+    document.body.style.backgroundColor = bg;
+    const lum = _lum(accent);
+    document.documentElement.style.setProperty('--portal-active-text', lum > 0.5 ? '#000' : '#fff');
+    const header = document.getElementById('header'); if (header) header.style.backgroundColor = bg;
+    const navbar = document.getElementById('navbar'); if (navbar) navbar.style.backgroundColor = bg;
+}
+
+async function saveTheme() {
+    const bg = document.getElementById('theme-bg').value;
+    const accent = document.getElementById('theme-accent').value;
+    if (bg.toLowerCase() === accent.toLowerCase()) {
+        document.getElementById('color-error').innerText = '⚠ Background and accent colour cannot be the same.';
+        return;
+    }
+    const diff = Math.abs(_lum(bg) - _lum(accent));
+    if (diff < 0.2) {
+        document.getElementById('color-error').innerText = '⚠ Colours are too similar — text may be unreadable. Choose a higher contrast pair.';
+        return;
+    }
+    document.getElementById('color-error').innerText = '';
+    const t = JSON.parse(localStorage.getItem('portalThemeSetting') || '{}');
+    t.bg = bg; t.accent = accent;
+    localStorage.setItem('portalThemeSetting', JSON.stringify(t));
+    localStorage.setItem('portalLastTheme', JSON.stringify({ bg, accent }));
+    // Also write to folder if one is set
+    if (window.portalLocalStore && window.portalLocalStore.currentMode()) {
+        portalLocalStore.set('portalTheme', t).catch(() => {});
+    }
+    try {
+        const _tu = localStorage.getItem('loggedInUser');
+        if (_tu) await dbUpdateAccount(_tu, { theme: t });
+    } catch (e) {}
+    applyThemeNow(bg, accent);
+    setStatus('theme-status', '✓ Theme saved — will apply on all pages.', true);
+}
+
+function resetTheme() {
+    const defaultBg = '#000000', defaultAccent = '#ffffff';
+    const t = JSON.parse(localStorage.getItem('portalThemeSetting') || '{}');
+    t.bg = defaultBg; t.accent = defaultAccent;
+    // Preserve avatar on reset — only colours go back to default
+    localStorage.setItem('portalThemeSetting', JSON.stringify(t));
+    try {
+        const _ru = localStorage.getItem('loggedInUser');
+        if (_ru) dbUpdateAccount(_ru, { theme: t });
+    } catch (e) {}
+    applyThemeNow(defaultBg, defaultAccent);
+    document.getElementById('theme-bg').value = defaultBg;
+    document.getElementById('theme-accent').value = defaultAccent;
+    document.getElementById('color-error').innerText = '';
+    setStatus('theme-status', '✓ Theme reset to default.', true);
+}
+
+function loadThemePickers() {
+    const t = JSON.parse(localStorage.getItem('portalThemeSetting') || '{}');
+    if (t.bg) document.getElementById('theme-bg').value = t.bg;
+    if (t.accent) document.getElementById('theme-accent').value = t.accent;
+    if (t.bg || t.accent) applyThemeNow(t.bg || '#000000', t.accent || '#ffffff');
+}
+
+// ── CALL AVATAR ───────────────────────────────────────────────────────────────
+let _pendingAvatarDataUrl = null;
+
+function _refreshAvatarPreview() {
+    const t = JSON.parse(localStorage.getItem('portalThemeSetting') || '{}');
+    const initials = (localStorage.getItem('loggedInUser') || 'ME').slice(0,2).toUpperCase();
+    const initEl = document.getElementById('avatar-preview-initials');
+    const imgEl  = document.getElementById('avatar-preview-img');
+    const removeBtn = document.getElementById('avatar-remove-btn');
+    if (t.avatar) {
+        if (initEl) initEl.style.display = 'none';
+        if (imgEl)  { imgEl.src = t.avatar; imgEl.style.display = 'block'; }
+        if (removeBtn) removeBtn.style.display = '';
+    } else {
+        if (initEl) { initEl.innerText = initials; initEl.style.display = ''; }
+        if (imgEl)  imgEl.style.display = 'none';
+        if (removeBtn) removeBtn.style.display = 'none';
+    }
+}
+
+function handleAvatarFile(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > 500 * 1024) {
+        setStatus('avatar-status', '⚠ Image is too large — please choose one under 500KB.', false);
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = function (ev) {
+        _pendingAvatarDataUrl = ev.target.result;
+        // Show preview
+        const initEl = document.getElementById('avatar-preview-initials');
+        const imgEl  = document.getElementById('avatar-preview-img');
+        if (initEl) initEl.style.display = 'none';
+        if (imgEl)  { imgEl.src = _pendingAvatarDataUrl; imgEl.style.display = 'block'; }
+        const saveBtn = document.getElementById('avatar-save-btn');
+        if (saveBtn) saveBtn.style.display = '';
+        setStatus('avatar-status', 'Preview updated — click SAVE AVATAR to apply.', true);
+    };
+    reader.readAsDataURL(file);
+}
+
+async function saveAvatar() {
+    if (!_pendingAvatarDataUrl) return;
+    const t = JSON.parse(localStorage.getItem('portalThemeSetting') || '{}');
+    t.avatar = _pendingAvatarDataUrl;
+    localStorage.setItem('portalThemeSetting', JSON.stringify(t));
+    try {
+        const user = localStorage.getItem('loggedInUser');
+        if (user) await dbUpdateAccount(user, { theme: t });
+    } catch (e) {}
+    _pendingAvatarDataUrl = null;
+    const saveBtn = document.getElementById('avatar-save-btn');
+    if (saveBtn) saveBtn.style.display = 'none';
+    document.getElementById('avatar-remove-btn').style.display = '';
+    setStatus('avatar-status', '✓ Avatar saved.', true);
+}
+
+async function removeAvatar() {
+    const t = JSON.parse(localStorage.getItem('portalThemeSetting') || '{}');
+    delete t.avatar;
+    localStorage.setItem('portalThemeSetting', JSON.stringify(t));
+    try {
+        const user = localStorage.getItem('loggedInUser');
+        if (user) await dbUpdateAccount(user, { theme: t });
+    } catch (e) {}
+    _pendingAvatarDataUrl = null;
+    const saveBtn = document.getElementById('avatar-save-btn');
+    const removeBtn = document.getElementById('avatar-remove-btn');
+    if (saveBtn) saveBtn.style.display = 'none';
+    if (removeBtn) removeBtn.style.display = 'none';
+    _refreshAvatarPreview();
+    setStatus('avatar-status', '✓ Avatar removed — initials will be shown in calls.', true);
+}
+
+loadThemePickers();
+_refreshAvatarPreview();
+
+function renderPhoneTabs() {
+    const box = document.getElementById('ptabs-list'); if (!box) return;
+    const api = window.PortalBottomBar;
+    if (!api) { box.textContent = 'The bottom bar is not available on this page.'; return; }
+    const pages = api.available(), on = api.chosen() || api.shown();
+    box.textContent = '';
+    pages.forEach(function (p) {
+        const row = document.createElement('div'); row.className = 'security-row';
+        const left = document.createElement('div'), lab = document.createElement('div');
+        lab.className = 'sec-label'; lab.textContent = p.label; left.appendChild(lab);
+        const sw = document.createElement('label'); sw.className = 'toggle-switch';
+        const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = on.indexOf(p.href) > -1; cb.dataset.href = p.href;
+        cb.setAttribute('aria-label', p.label);
+        const sl = document.createElement('span'); sl.className = 'toggle-slider';
+        sw.appendChild(cb); sw.appendChild(sl); row.appendChild(left); row.appendChild(sw); box.appendChild(row);
+        cb.addEventListener('change', function () { savePhoneTabs(cb); });
+    });
+}
+
+async function savePhoneTabs(changed) {
+    const api = window.PortalBottomBar; if (!api) return;
+    const list = Array.prototype.filter.call(document.querySelectorAll('#ptabs-list input'), function (c) { return c.checked; }).map(function (c) { return c.dataset.href; });
+    if (list.length > api.max) { changed.checked = false; setStatus('ptabs-status', 'Pick up to ' + api.max + ' tabs. Switch one off first.', false); return; }
+    const t = JSON.parse(localStorage.getItem('portalThemeSetting') || '{}');
+    t.phoneTabs = list;
+    localStorage.setItem('portalThemeSetting', JSON.stringify(t));
+    try {
+        const user = localStorage.getItem('loggedInUser');
+        if (user) await dbUpdateAccount(user, { theme: t });
+    } catch (e) {}
+    api.rebuild();
+    setStatus('ptabs-status', '\u2713 Saved. MORE holds the rest.', true);
+}
+
+renderPhoneTabs();
+</script>

@@ -1,0 +1,304 @@
+<meta charset="utf-8">
+<div class="tab-panel">
+
+    <div>
+        <div class="page-title">ACCOUNT</div>
+        <div class="page-sub">// MANAGE YOUR PROFILE AND CREDENTIALS //</div>
+    </div>
+
+    <!-- CURRENT DETAILS -->
+    <div>
+        <div class="section-title">CURRENT DETAILS</div>
+        <div class="info-card">
+            <div class="info-row"><span class="info-label">NAME</span><span class="info-value" id="disp-name">—</span></div>
+            <div class="info-row"><span class="info-label">USERNAME</span><span class="info-value" id="disp-username">—</span></div>
+            <div class="info-row"><span class="info-label">EMAIL</span><span class="info-value" id="disp-email">—</span></div>
+            <div class="info-row"><span class="info-label">SCHOOL</span><span class="info-value" id="disp-school">—</span></div>
+            <div class="info-row"><span class="info-label">PASSWORD</span><span class="info-value" id="disp-password">••••••••</span></div>
+            <div class="info-row"><span class="info-label">LAST LOGIN</span><span class="info-value" id="disp-last-login">—</span></div>
+            <div class="info-row"><span class="info-label">LOGIN STREAK</span><span class="info-value" id="disp-streak">—</span></div>
+        </div>
+    </div>
+
+    <!-- CHANGE NAME -->
+    <div class="form-card">
+        <div class="section-title">CHANGE NAME</div>
+        <div class="field-wrap">
+            <label class="field-lbl">NEW NAME</label>
+            <input class="field-input" id="new-name" placeholder="YOUR NAME" maxlength="32" autocomplete="off"/>
+        </div>
+        <button class="save-btn" onclick="changeName()">▶ SAVE NAME</button>
+        <div class="status-msg" id="name-status"></div>
+    </div>
+
+    <!-- CHANGE USERNAME -->
+    <div class="form-card">
+        <div class="section-title">CHANGE USERNAME</div>
+        <div class="field-wrap">
+            <label class="field-lbl">NEW USERNAME</label>
+            <input class="field-input" id="new-username" placeholder="NEW_USERNAME" maxlength="20" autocomplete="off" type="text"/>
+        </div>
+        <div class="field-wrap">
+            <label class="field-lbl">CURRENT PASSWORD (to confirm)</label>
+            <input class="field-input" id="confirm-pass-username" type="password" placeholder="••••••••" maxlength="64"/>
+        </div>
+        <button class="save-btn" onclick="changeUsername()">▶ SAVE USERNAME</button>
+        <div class="status-msg" id="username-status"></div>
+    </div>
+
+    <!-- CHANGE EMAIL -->
+    <div class="form-card">
+        <div class="section-title">CHANGE EMAIL</div>
+        <div class="field-wrap">
+            <label class="field-lbl">CURRENT PASSWORD</label>
+            <input class="field-input" id="email-password" type="password" placeholder="••••••••" maxlength="64" autocomplete="off"/>
+        </div>
+        <div class="field-wrap">
+            <label class="field-lbl">NEW EMAIL</label>
+            <input class="field-input" id="new-email" type="email" placeholder="YOUR@EMAIL.COM" maxlength="64" autocomplete="off"/>
+        </div>
+        <button class="save-btn" onclick="YWrRTWPEln()">▶ SAVE EMAIL</button>
+        <div class="status-msg" id="email-status"></div>
+    </div>
+
+    <!-- CHANGE PASSWORD -->
+    <div class="form-card">
+        <div class="section-title">CHANGE PASSWORD</div>
+        <div class="field-wrap">
+            <label class="field-lbl">CURRENT PASSWORD</label>
+            <input class="field-input" id="old-password" type="password" placeholder="••••••••" maxlength="64"/>
+        </div>
+        <div class="field-wrap">
+            <label class="field-lbl">NEW PASSWORD</label>
+            <input class="field-input" id="new-password" type="password" placeholder="••••••••" maxlength="64"/>
+        </div>
+        <div class="field-wrap">
+            <label class="field-lbl">CONFIRM NEW PASSWORD</label>
+            <input class="field-input" id="confirm-password" type="password" placeholder="••••••••" maxlength="64"/>
+        </div>
+        <!-- Cloudflare Turnstile — the server requires this for change_password
+             (see api/self-account-action.js), but this page never rendered the
+             widget or sent a token, so the check always failed. -->
+        <div id="cp-turnstile-wrap" style="margin:10px 0 4px;display:flex;justify-content:center;">
+            <div id="cp-turnstile-widget"></div>
+        </div>
+        <button class="save-btn" onclick="dJHUdKF0j7()">▶ SAVE PASSWORD</button>
+        <div class="status-msg" id="password-status"></div>
+    </div>
+
+    <!-- ADMIN ACCESS CODES -->
+    <div class="form-card" id="codes-card">
+        <div class="section-title">ADMIN ACCESS CODES</div>
+        <div style="font-size:10px;color:var(--portal-green-soft);opacity:0.75;letter-spacing:1px;line-height:1.7;margin-bottom:6px;">
+            A school administrator needs the matching 6-digit code before they can do one of these things on your account.
+            Only you can see or change these. Give a code only to someone you trust, and change it after you have used it.
+        </div>
+        <div id="codes-locked" style="display:none;font-size:11px;letter-spacing:1px;color:var(--portal-green-soft);border:1px dashed color-mix(in srgb,var(--portal-green) 40%,transparent);padding:14px;line-height:1.7;">
+            Hidden while an administrator is viewing your account. Your codes cannot be seen or changed from here.
+        </div>
+        <div id="codes-list"></div>
+        <div class="status-msg" id="codes-status"></div>
+    </div>
+
+    <!-- DANGER ZONE -->
+    <div class="form-card" style="border-color:color-mix(in srgb,var(--portal-red) 40%,transparent);">
+        <div class="section-title" style="color:var(--portal-red);border-color:color-mix(in srgb,var(--portal-red) 50%,transparent);text-shadow:0 0 4px var(--portal-red);">⚠ DANGER ZONE</div>
+        <div style="font-size:11px;color:var(--portal-red);opacity:0.7;letter-spacing:1px;">Permanently delete your account. This cannot be undone.</div>
+        <button class="save-btn" style="border-color:var(--portal-red);color:var(--portal-red);box-shadow:0 0 4px var(--portal-red);"
+                onmouseover="this.style.background='var(--portal-red)';this.style.color='#000';"
+                onmouseout="this.style.background='transparent';this.style.color='var(--portal-red)';"
+                onclick="document.getElementById('delete-modal').style.display='flex'">
+            ⚠ DELETE MY ACCOUNT
+        </button>
+    </div>
+
+    <div style="height:20px;"></div>
+</div>
+
+<!-- DELETE ACCOUNT MODAL -->
+<div id="delete-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:100;justify-content:center;align-items:center;">
+    <div style="border:2px solid var(--portal-red);background:#000;box-shadow:0 0 24px var(--portal-red);padding:32px 36px;width:360px;display:flex;flex-direction:column;gap:16px;text-align:center;">
+        <div style="font-size:14px;letter-spacing:3px;color:var(--portal-red);text-shadow:0 0 6px var(--portal-red);">⚠ DELETE ACCOUNT</div>
+        <div style="font-size:13px;color:var(--portal-green-soft);letter-spacing:1px;line-height:1.7;">Are you sure you want to delete your account?</div>
+        <div style="font-size:11px;color:#666;letter-spacing:1px;font-style:italic;">It will be gone forever!<br>(A very long time)</div>
+        <button onclick="confirmDeleteAccount()" style="padding:11px;background:var(--portal-red);color:#000;border:none;font-size:12px;font-weight:bold;letter-spacing:2px;cursor:pointer;">YES, DELETE IT</button>
+        <button onclick="document.getElementById('delete-modal').style.display='none'" style="padding:10px;background:transparent;border:1px solid var(--portal-green);color:var(--portal-green);font-size:11px;letter-spacing:2px;cursor:pointer;opacity:0.7;">NO, KEEP IT</button>
+    </div>
+</div>
+
+<script>
+async function changeName() {
+    const val = document.getElementById('new-name').value.trim();
+    if (!val) { setStatus('name-status', 'Please enter a name.', false); return; }
+    const resp = await saveAccount({ name: val });
+    if (!resp || !resp.success) { setStatus('name-status', (resp && resp.error) || 'Could not save. Try again.', false); return; }
+    document.getElementById('new-name').value = '';
+    await loadDetails();
+    setStatus('name-status', '✓ Name updated.', true);
+}
+
+async function changeUsername() {
+    const newUser = document.getElementById('new-username').value.trim();
+    const pass = document.getElementById('confirm-pass-username').value;
+    if (!newUser) { setStatus('username-status', 'Please enter a username.', false); return; }
+    if (!pass)    { setStatus('username-status', 'Please enter your password.', false); return; }
+    setStatus('username-status', 'Saving...', true);
+    const resp = await _selfAccountAction('change_username', { currentPassword: pass, newUsername: newUser });
+    if (!resp.success) { setStatus('username-status', resp.error || 'Incorrect password.', false); return; }
+    localStorage.setItem('loggedInUser', resp.newUsername);
+    currentUser = resp.newUsername.toLowerCase();
+    document.getElementById('new-username').value = '';
+    document.getElementById('confirm-pass-username').value = '';
+    await loadDetails();
+    setStatus('username-status', '✓ Username updated.', true);
+}
+
+async function YWrRTWPEln() {
+    const pass = document.getElementById('email-password').value;
+    const val  = document.getElementById('new-email').value.trim();
+    if (!pass) { setStatus('email-status', 'Please enter your current password.', false); return; }
+    if (!val || !val.includes('@') || !val.includes('.')) { setStatus('email-status', 'Please enter a valid email.', false); return; }
+    setStatus('email-status', 'Saving...', true);
+    const resp = await _selfAccountAction('change_email', { currentPassword: pass, newEmail: val });
+    if (!resp.success) { setStatus('email-status', resp.error || 'Incorrect password.', false); return; }
+    document.getElementById('new-email').value = '';
+    document.getElementById('email-password').value = '';
+    await loadDetails();
+    setStatus('email-status', '✓ Email updated.', true);
+}
+
+// Called by home.html shell after loadDetails() runs — fills in the fields
+// loadDetails() itself doesn't know about (school), and pre-selects the
+// current school in the dropdown so SAVE SCHOOL doesn't look blank.
+window.onAccountLoaded = function(a) {
+    const schoolLabels = {
+        St_Brendans_College: "St Brendan's College", St_Ursulas_College: "St Ursula's College",
+        Heights_College: 'Heights College', Yeppoon_State_High_School: 'Yeppoon State High School',
+        Emmaus_College: 'Emmaus College', Rocky_Grammar: 'Rocky Grammar'
+    };
+    const dispSchool = document.getElementById('disp-school');
+    if (dispSchool) dispSchool.innerText = a.school ? (schoolLabels[a.school] || a.school) : '—';
+};
+
+// var, not let — this fragment is cached and re-injected (with all its
+// <script> tags re-run) every time the user revisits this tab; redeclaring
+// a `let` on the second run throws and silently kills this whole block.
+var _cpTurnstileToken = null;
+var _cpTurnstileWidgetId = null;
+
+function _cpTurnstileSuccess(token) { _cpTurnstileToken = token; }
+function _cpTurnstileExpired() { _cpTurnstileToken = null; }
+
+function _cpTurnstileOnLoad() {
+    if (!window.turnstile) return;
+    if (!window.PORTAL_TURNSTILE || !window.PORTAL_TURNSTILE.siteKey) {
+        console.error('Turnstile site key is not configured — see assets/js/config/turnstile_config.js');
+        return;
+    }
+    _cpTurnstileWidgetId = turnstile.render('#cp-turnstile-widget', {
+        sitekey: window.PORTAL_TURNSTILE.siteKey,
+        theme: 'dark',
+        callback: _cpTurnstileSuccess,
+        'expired-callback': _cpTurnstileExpired,
+        'error-callback': function (code) { setStatus('password-status', 'Verification widget failed to load (code ' + code + ').', false); }
+    });
+}
+
+async function dJHUdKF0j7() {
+    const oldPass     = document.getElementById('old-password').value;
+    const newPass     = document.getElementById('new-password').value;
+    const confirmPass = document.getElementById('confirm-password').value;
+    if (!oldPass || !newPass || !confirmPass) { setStatus('password-status', 'Please fill all fields.', false); return; }
+    if (newPass.length < 5)   { setStatus('password-status', 'Minimum 5 characters.', false); return; }
+    if (newPass !== confirmPass) { setStatus('password-status', 'New passwords do not match.', false); return; }
+    if (!_cpTurnstileToken) { setStatus('password-status', 'Please complete the "I\'m human" check above and try again.', false); return; }
+    setStatus('password-status', 'Saving...', true);
+    // Verified and written server-side now — this used to read the stored
+    // hash directly and compare it in the browser with the old weak
+    // scheme, which also meant using this exact feature would silently
+    // downgrade an already-upgraded account's password hash back to that
+    // weak scheme every time.
+    const resp = await _selfAccountAction('change_password', { currentPassword: oldPass, newPassword: newPass, turnstileToken: _cpTurnstileToken });
+    if (!resp.success) {
+        setStatus('password-status', resp.error || 'Current password is incorrect.', false);
+        // A token is single-use — whether this call succeeded or failed
+        // against Cloudflare, it can't be sent again on a retry.
+        _cpTurnstileToken = null;
+        if (window.turnstile && _cpTurnstileWidgetId !== null) turnstile.reset(_cpTurnstileWidgetId);
+        return;
+    }
+    document.getElementById('old-password').value = '';
+    document.getElementById('new-password').value = '';
+    document.getElementById('confirm-password').value = '';
+    _cpTurnstileToken = null;
+    if (window.turnstile && _cpTurnstileWidgetId !== null) turnstile.reset(_cpTurnstileWidgetId);
+    setStatus('password-status', '✓ Password updated.', true);
+}
+
+
+async function confirmDeleteAccount() {
+    const resp = await _selfAccountAction('delete_own_account', {});
+    if (!resp.success) { portalToast(resp.error || 'Could not delete account. Try again.'); return; }
+    ['loggedInUser','_portal_access','_portal_role','_portal_st','_portal_su'].forEach(k => localStorage.removeItem(k));
+    sessionStorage.clear();
+    window.location.href = 'index.html';
+}
+</script>
+<script src="assets/js/config/turnstile_config.js"></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=_cpTurnstileOnLoad" async defer></script>
+
+<script>
+// ── ADMIN ACCESS CODES ──────────────────────────────────────────────────────
+// The server only returns these to the real owner and refuses while an admin is
+// impersonating, so nothing here is a security check. It just draws the result.
+var _cdLabels = {
+    temp_pass:   ['SET TEMP PASS CODE', 'Needed to set a temporary password on your account.'],
+    impersonate: ['IMPERSONATE CODE',   'Needed to view your account as you. You can also approve a request from your Notifications instead.'],
+    reset_code:  ['RESET CODE',         'Needed to generate a password reset code for your account.']
+};
+var _cdValues = {}, _cdShown = {}, _cdEditing = {};
+
+function qT4nLw8ZcB(msg, bad) {
+    var el = document.getElementById('codes-status'); if (!el) return;
+    el.textContent = msg || ''; el.style.color = bad ? 'var(--portal-red)' : '';
+}
+function wM9xHs3PfK() {
+    var host = document.getElementById('codes-list'); if (!host) return;
+    host.innerHTML = Object.keys(_cdLabels).map(function (k) {
+        var shown = !!_cdShown[k], editing = !!_cdEditing[k];
+        return '<div class="security-row" style="flex-wrap:wrap;gap:10px;">' +
+            '<div style="flex:1;min-width:200px;"><div class="sec-label">' + _cdLabels[k][0] + '</div><div class="sec-desc">' + _cdLabels[k][1] + '</div></div>' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            (editing
+                ? '<input class="field-input" id="cd-in-' + k + '" inputmode="numeric" maxlength="6" placeholder="6 digits" style="width:110px;letter-spacing:4px;text-align:center;">' +
+                  '<button class="save-btn" style="margin:0;padding:8px 12px;" onclick="eB6vRy2KdJ(\'' + k + '\')">SAVE</button>' +
+                  '<button class="save-btn" style="margin:0;padding:8px 12px;opacity:.7;" onclick="_cdEditing.' + k + '=false;wM9xHs3PfK()">CANCEL</button>'
+                : '<span style="font-family:monospace;font-size:18px;letter-spacing:5px;min-width:112px;text-align:center;">' + (shown ? _cdValues[k] : '&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;') + '</span>' +
+                  '<button class="save-btn" style="margin:0;padding:8px 12px;" onclick="_cdShown.' + k + '=!_cdShown.' + k + ';wM9xHs3PfK()">' + (shown ? 'HIDE' : 'SHOW') + '</button>' +
+                  '<button class="save-btn" style="margin:0;padding:8px 12px;" onclick="_cdEditing.' + k + '=true;wM9xHs3PfK()">CHANGE</button>' +
+                  '<button class="save-btn" style="margin:0;padding:8px 12px;" onclick="eB6vRy2KdJ(\'' + k + '\',true)">NEW RANDOM</button>') +
+            '</div></div>';
+    }).join('');
+}
+async function eB6vRy2KdJ(kind, random) {
+    var code = null;
+    if (!random) {
+        code = (document.getElementById('cd-in-' + kind).value || '').trim();
+        if (!/^[0-9]{6}$/.test(code)) { qT4nLw8ZcB('A code must be exactly 6 digits.', true); return; }
+    }
+    var r = await window.apiCall('codes.set', random ? { kind: kind } : { kind: kind, code: code });
+    if (!r || !r.code) { qT4nLw8ZcB((window.__SB_LAST_ERROR && window.__SB_LAST_ERROR.message) || 'Could not save the code.', true); return; }
+    _cdValues[kind] = r.code; _cdShown[kind] = true; _cdEditing[kind] = false;
+    wM9xHs3PfK(); qT4nLw8ZcB('Saved.');
+    setTimeout(function () { qT4nLw8ZcB(''); }, 2500);
+}
+async function kV7pXr2NwQ() {
+    if (!document.getElementById('codes-card')) return;
+    var who = await window.apiCall('session.whoami', {});
+    if (who && who.impersonating) { document.getElementById('codes-locked').style.display = 'block'; return; }
+    var r = await window.apiCall('codes.get', {});
+    if (!r || !r.codes) { qT4nLw8ZcB('Could not load your codes. Refresh to try again.', true); return; }
+    _cdValues = r.codes; wM9xHs3PfK();
+}
+kV7pXr2NwQ();
+</script>

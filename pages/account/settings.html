@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="assets/js/core/portal_migrate.js"></script><script src="assets/js/core/portal_sw_register.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portal - Settings</title>
+
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/img/favicon-16.png">
+<link rel="apple-touch-icon" href="assets/img/favicon-180.png">
+<link rel="shortcut icon" href="favicon.ico">
+<style>
+    :root { --portal-green: #ffffff; --portal-green-soft: #d9d9d9; --portal-red: #ff3f3f; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background-color: var(--portal-bg, #000); font-family: Arial, sans-serif; color: var(--portal-green); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+    #header { width: 100%; display: flex; align-items: center; border-bottom: 2px solid var(--portal-green); box-shadow: 0 0 12px var(--portal-green), inset 0 0 6px color-mix(in srgb, var(--portal-green) 8%, transparent); padding: 10px 24px; background: var(--portal-bg, #000); flex-shrink: 0; gap: 16px; }
+    #header-logo { height: 56px; width: auto; display: block; flex-shrink: 0; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--portal-green) 60%, transparent)); cursor: pointer; }
+    #header-titles { flex: 1; text-align: center; }
+    #header-spacer { width: 56px; flex-shrink: 0; }
+    #header-title { font-size: 28px; font-weight: bold; letter-spacing: 8px; text-shadow: 0 0 10px var(--portal-green), 0 0 2px var(--portal-green); }
+    #header-sub { font-size: 10px; letter-spacing: 2px; color: var(--portal-green-soft); text-shadow: 0 0 4px var(--portal-green-soft); margin-top: 5px; }
+
+    #navbar { width: 100%; display: flex; align-items: stretch; height: 45px; border-bottom: 1px solid var(--portal-green); background: var(--portal-bg, #000); flex-shrink: 0; overflow: hidden; }
+    .nav-btn { padding: 0 20px; background: transparent; border: none; border-right: 1px solid var(--portal-green); color: var(--portal-green); font-size: 12px; font-weight: bold; letter-spacing: 2.5px; cursor: pointer; transition: 0.15s; opacity: 0.6; flex-shrink: 0; white-space: nowrap; }
+    .nav-btn:hover { opacity: 1; background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); }
+    .nav-btn.active { opacity: 1; background: var(--portal-green); color: var(--portal-active-text, #000); box-shadow: 0 0 10px var(--portal-green); }
+    .nav-btn.active:hover { background: var(--portal-green); filter: brightness(1.2); }
+    #nav-settings { display: flex; align-items: center; justify-content: center; padding: 12px 18px; background: transparent; border: none; border-left: 1px solid var(--portal-green); color: var(--portal-green); cursor: pointer; opacity: 0.5; transition: 0.15s; margin-left: auto; }
+    #nav-settings svg { width: 19px; height: 19px; display: block; }
+    #nav-settings:hover, #nav-settings.active { opacity: 1; }
+    #nav-refresh { padding: 12px 18px; background: transparent; border: none; border-left: 1px solid var(--portal-green); color: var(--portal-green); font-size: 13px; cursor: pointer; opacity: 0.5; transition: 0.15s; }
+    #nav-refresh:hover { opacity: 1; }
+    #nav-logout { padding: 12px 24px; background: transparent; border: none; border-left: 1px solid var(--portal-green); color: var(--portal-green); font-size: 11px; letter-spacing: 2px; cursor: pointer; opacity: 0.5; transition: 0.15s; }
+    #nav-logout:hover { opacity: 1; color: var(--portal-red); }
+
+    #content { flex: 1; overflow: hidden; display: flex; background: var(--portal-bg, #000); }
+    #sidebar { width: 180px; display: flex; flex-direction: column; background: var(--portal-bg, #000); flex-shrink: 0; overflow-y: auto; }
+    #sidebar-label { padding: 14px 16px 10px; font-size: 10px; letter-spacing: 2px; color: #555; border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 15%, transparent); }
+    .sidebar-tab { padding: 13px 16px; background: transparent; border: none; border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 15%, transparent); color: var(--portal-green); font-size: 11px; letter-spacing: 1.5px; cursor: pointer; text-align: left; transition: 0.15s; opacity: 0.55; width: 100%; font-family: Arial, sans-serif; }
+    .sidebar-tab:hover { background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); opacity: 1; }
+    .sidebar-tab.active { opacity: 1; background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); border-left: 3px solid var(--portal-green); }
+
+    /* Collapse handle — a thin always-visible strip sitting on the divider
+       line, separate from the panel it controls so it stays clickable even
+       when that panel is fully collapsed to width:0. */
+    .panel-handle { width: 14px; flex-shrink: 0; background: var(--portal-bg, #000); border-right: 1px solid var(--portal-green); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--portal-green); font-size: 12px; user-select: none; transition: background 0.15s; }
+    .panel-handle:hover { background: color-mix(in srgb, var(--portal-green) 15%, transparent); }
+    #sidebar { transition: width 0.15s ease, min-width 0.15s ease, padding 0.15s ease; }
+    #sidebar.panel-collapsed { width: 0 !important; min-width: 0 !important; padding: 0 !important; border-right: none; overflow: hidden; }
+
+    #tab-content { flex: 1; overflow-y: auto; padding: 32px 36px; }
+
+    /* Shared fragment styles — fragments use these classes */
+    .tab-panel { display: flex; flex-direction: column; gap: 22px; max-width: 520px; margin: 0 auto; width: 100%; }
+    .page-title { font-size: 18px; letter-spacing: 5px; text-shadow: 0 0 6px var(--portal-green); margin-bottom: 4px; }
+    .page-sub { font-size: 10px; letter-spacing: 2px; color: var(--portal-green-soft); opacity: 0.7; }
+    .info-card { border: 1px solid var(--portal-green); background: var(--portal-bg, #000); box-shadow: 0 0 8px color-mix(in srgb, var(--portal-green) 8%, transparent), inset 0 0 3px color-mix(in srgb, var(--portal-green) 8%, transparent); padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+    .info-row { display: flex; justify-content: space-between; font-size: 12px; letter-spacing: 1px; border-bottom: 1px solid #0d0d0d; padding-bottom: 8px; }
+    .info-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .info-label { color: var(--portal-green-soft); opacity: 0.7; }
+    .info-value { color: var(--portal-green); }
+    .section-title { font-size: 11px; letter-spacing: 3px; color: var(--portal-green); text-shadow: 0 0 4px var(--portal-green); border-bottom: 1px solid var(--portal-green); padding-bottom: 8px; margin-bottom: 4px; }
+    .field-wrap { display: flex; flex-direction: column; gap: 5px; }
+    .field-lbl { font-size: 10px; letter-spacing: 1.5px; color: var(--portal-green-soft); opacity: 0.7; }
+    .field-input { width: 100%; padding: 10px 12px; background: var(--portal-bg, #000); border: 1px solid var(--portal-green); color: var(--portal-green); font-size: 13px; outline: none; font-family: Arial, sans-serif; box-shadow: inset 0 0 4px color-mix(in srgb, var(--portal-green) 8%, transparent); transition: 0.15s; }
+    .field-input:focus { box-shadow: inset 0 0 4px color-mix(in srgb, var(--portal-green) 8%, transparent), 0 0 6px var(--portal-green); }
+    .field-input::placeholder { color: color-mix(in srgb, var(--portal-green) 35%, transparent); }
+    .save-btn { padding: 10px; background: transparent; border: 1px solid var(--portal-green); color: var(--portal-green); font-size: 11px; font-weight: bold; letter-spacing: 2px; cursor: pointer; transition: 0.15s; box-shadow: 0 0 4px var(--portal-green); margin-top: 4px; }
+    .save-btn:hover { background: var(--portal-green); color: #000; box-shadow: 0 0 10px var(--portal-green); }
+    .status-msg { font-size: 11px; letter-spacing: 1px; min-height: 16px; margin-top: 2px; }
+    .status-ok { color: var(--portal-green-soft); }
+    .status-err { color: var(--portal-red); }
+    .form-card { border: 1px solid color-mix(in srgb, var(--portal-green) 15%, transparent); background: var(--portal-bg, #000); padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+    .color-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .color-pick-wrap { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 120px; }
+    .color-pick-wrap label { font-size: 10px; letter-spacing: 1.5px; color: var(--portal-green-soft); opacity: 0.8; }
+    input[type="color"] { width: 100%; height: 42px; border: 1px solid var(--portal-green); background: var(--portal-bg, #000); cursor: pointer; padding: 3px; outline: none; }
+    .security-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 13px 0; border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 10%, transparent); }
+    .security-row:last-of-type { border-bottom: none; }
+    .sec-label { font-size: 11px; letter-spacing: 2px; color: var(--portal-green); margin-bottom: 3px; }
+    .sec-desc { font-size: 10px; letter-spacing: 0.5px; color: var(--portal-green-soft); opacity: 0.6; line-height: 1.5; }
+    .toggle-switch { position: relative; display: inline-block; width: 46px; height: 24px; flex-shrink: 0; }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .toggle-slider { position: absolute; cursor: pointer; inset: 0; background: color-mix(in srgb, var(--portal-green) 12%, #111); border: 1px solid color-mix(in srgb, var(--portal-green) 35%, transparent); transition: 0.2s; }
+    .toggle-slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background: color-mix(in srgb, var(--portal-green) 40%, transparent); transition: 0.2s; }
+    .toggle-switch input:checked + .toggle-slider { background: color-mix(in srgb, var(--portal-green) 18%, #000); border-color: var(--portal-green); box-shadow: 0 0 6px var(--portal-green); }
+    .toggle-switch input:checked + .toggle-slider:before { transform: translateX(22px); background: var(--portal-green); box-shadow: 0 0 4px var(--portal-green); }
+    .sub-card { background: color-mix(in srgb, var(--portal-green) 3%, #000); border: 1px solid color-mix(in srgb, var(--portal-green) 12%, transparent); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+    #color-error { color: var(--portal-red); font-size: 11px; min-height: 14px; letter-spacing: 1px; }
+
+/* Themed scrollbar — follows whatever colours the user has picked, same
+   variables as everything else on this page, so it updates live with them. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--portal-bg, #000); }
+::-webkit-scrollbar-thumb { background: var(--portal-green, #3fbf3f); border-radius: 5px; border: 2px solid var(--portal-bg, #000); }
+::-webkit-scrollbar-thumb:hover { background: var(--portal-green-soft, #6fdc6f); }
+* { scrollbar-width: thin; scrollbar-color: var(--portal-green, #3fbf3f) var(--portal-bg, #000); }
+</style>
+
+<script src="assets/js/config/supabase_config.js"></script>
+<script src="assets/js/core/portal_data.js"></script>
+<script src="assets/js/core/db.js"></script>
+<script src="assets/js/core/portal_local_store.js"></script>
+<script src="assets/js/core/portal_escape.js"></script>
+<script src="assets/js/core/portal_api.js"></script>
+<script src="assets/js/core/portal_core.js"></script>
+<script src="assets/js/core/portal_site_icons.js"></script>
+<script src="assets/js/core/portal_rmb.js"></script>
+<script src="assets/js/core/portal_dialog.js"></script>
+</head>
+<body>
+
+<!-- Impersonation banner -->
+<div id="imp-banner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:99999;background:#a0f;color:#000;text-align:center;padding:6px;font-size:11px;font-weight:bold;letter-spacing:2px;">
+    👤 IMPERSONATING: <span id="imp-banner-name"></span> &nbsp;|&nbsp;
+    <span onclick="portalLogout()" style="cursor:pointer;text-decoration:underline;">RETURN TO ADMIN</span>
+</div>
+
+<div id="header">
+    <img id="header-logo" src="assets/img/Portal_Logo.png" alt="Portal" onclick="window.location.href='home.html'"/>
+    <div id="header-titles">
+        <div id="header-title">SETTINGS</div>
+        <div id="header-sub">// PROTECTED WEBSITE //</div>
+    </div>
+    <div id="header-spacer"></div>
+</div>
+
+<div id="navbar" data-nav="settings"></div>
+<script src="assets/js/core/portal_nav.js"></script>
+
+<div id="content">
+    <div id="sidebar">
+        <div id="sidebar-label">SECTIONS</div>
+        <button class="sidebar-tab" id="sidebar-tab-information" onclick="switchTab('information', this)">ℹ️ INFORMATION</button>
+        <button class="sidebar-tab" id="sidebar-tab-account" onclick="switchTab('account', this)">👤 ACCOUNT</button>
+        <button class="sidebar-tab" onclick="switchTab('updates', this)">📰 UPDATES</button>
+        <button class="sidebar-tab" onclick="switchTab('voice', this)">🎤 VOICE & VIDEO</button>
+        <button class="sidebar-tab" onclick="switchTab('login', this)">🔐 LOGIN</button>
+        <button class="sidebar-tab" onclick="switchTab('appearance', this)">🎨 APPEARANCE</button>
+        <button class="sidebar-tab" onclick="switchTab('extensions', this)">🧩 EXTENSIONS</button>
+        <button class="sidebar-tab" onclick="switchTab('data', this)">💾 DATA</button>
+        <button class="sidebar-tab" onclick="switchTab('notifications', this)">🔔 NOTIFICATIONS</button>
+    </div>
+    <div class="panel-handle" id="sidebar-handle" onclick="togglePanel('sidebar')">‹</div>
+    <div id="tab-content">
+        <div class="admin-empty" style="padding:20px;font-size:11px;color:#555;letter-spacing:1px;">// SELECT A SECTION FROM THE SIDEBAR //</div>
+    </div>
+</div>
+<script src="assets/js/core/portal_phone_panels.js"></script>
+
+<script>
+'use strict';
+
+let currentUser = '';
+
+// Collapses/expands a Section or Sub-Section panel — the handle sits
+// outside the panel it controls (as its next sibling) specifically so it
+// stays clickable even once the panel itself is collapsed to width:0.
+function togglePanel(panelId) {
+    const panel = document.getElementById(panelId);
+    const handle = document.getElementById(panelId + '-handle');
+    if (!panel) return;
+    const collapsed = panel.classList.toggle('panel-collapsed');
+    if (handle) handle.textContent = collapsed ? '›' : '‹';
+}
+
+// ── SHARED HELPERS (used by multiple fragments) ───────────────────────────────
+// getAccount() used to call dbGetAccount(currentUser), which hits the
+// 'accounts.lookup' op — a staff directory-search endpoint that (a) requires
+// 'Lookup' access, which most accounts don't have, and (b) only returns a
+// public field subset that excludes email/last_login/login_streak entirely.
+// Viewing your OWN profile should never depend on a staff permission, so this
+// now goes through the dedicated self-service action instead.
+// portalLogout() lives in assets/js/core/portal_core.js now, shared by every page.
+
+// getAccount() previously called dbGetAccount(currentUser) — the
+// 'accounts.lookup' staff directory-search op, which requires 'Lookup'
+// access and only returns a public field subset (no email/last_login/
+// login_streak). It's now pointed at the existing accounts.me endpoint
+// (api/data.js), which already does exactly this correctly: no permission
+// gate beyond being logged in, and every field session.publicAccount()
+// exposes. Nothing needed to be added server-side for this.
+async function getAccount() {
+    return await dbGetMyAccount();
+}
+// saveAccount() used to call dbUpdateAccount(), which was deliberately
+// disabled during the hardening pass (it let the browser write any column on
+// any account by username — a privilege-escalation bug). Its replacement,
+// dbUpdateMyAccount(), was never wired in here, so every call silently did
+// nothing while the caller still reported success.
+async function saveAccount(updates) { return await dbUpdateMyAccount(updates); }
+
+// Password changes and security-question setup go through this instead of
+// saveAccount() — both involve verifying a secret (your current password)
+// before making the change, which needs to happen server-side (see
+// api/self-account-action.js) rather than comparing a hash in the browser.
+async function _selfAccountAction(action, params) {
+    // The session credential is an HttpOnly cookie the browser attaches
+    // automatically; page scripts cannot read it, which is what stops an
+    // injected script stealing it. A 401 below means it is gone or expired.
+    try {
+        const r = await fetch('/api/self-account-action', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-Portal-CSRF': (window.portalReadCsrf ? window.portalReadCsrf() : '') },
+            body: JSON.stringify({ action, params: params || {} })
+        });
+        return await r.json();
+    } catch (e) {
+        return { success: false, error: 'Could not reach the server. Check your connection and try again.' };
+    }
+}
+
+function setStatus(id, msg, ok) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerText = msg;
+    el.className = 'status-msg ' + (ok ? 'status-ok' : 'status-err');
+    if (ok) setTimeout(() => el.innerText = '', 3000);
+}
+
+async function loadDetails() {
+    let a = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) await new Promise(r => setTimeout(r, attempt * 800));
+        a = await getAccount();
+        if (a) break;
+    }
+    if (!a) {
+        const el = document.getElementById('disp-name');
+        if (el) el.innerText = 'Could not load';
+        const uel = document.getElementById('disp-username');
+        if (uel) uel.innerText = currentUser || '—';
+        return;
+    }
+    const set = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+    set('disp-name', a.name || '—');
+    set('disp-username', a.username || '—');
+    set('disp-email', a.email || '—');
+    // A fixed placeholder, not the real length — the value we had here was
+    // the length of the stored scrypt hash string (parameters + salt +
+    // hash, ~80 chars), not the password's actual length, so it was both
+    // meaningless and visually overflowing the row.
+    set('disp-password', '••••••••••••');
+    if (a.last_login) {
+        const d = new Date(a.last_login);
+        const isToday = d.toDateString() === new Date().toDateString();
+        const isYest  = d.toDateString() === new Date(Date.now() - 86400000).toDateString();
+        const ts = d.toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' });
+        set('disp-last-login', isToday ? 'Today at ' + ts : isYest ? 'Yesterday at ' + ts : d.toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) + ' at ' + ts);
+    } else {
+        set('disp-last-login', 'No login recorded yet');
+    }
+    const s = a.login_streak || 0;
+    const fl = s >= 30 ? '🔥🔥🔥' : s >= 14 ? '🔥🔥' : s >= 3 ? '🔥' : '';
+    set('disp-streak', s > 0 ? s + ' day' + (s !== 1 ? 's' : '') + (fl ? ' ' + fl : '') : '—');
+    // Pass account data to fragment if it has a loader
+    if (typeof window.onAccountLoaded === 'function') window.onAccountLoaded(a);
+}
+
+// ── SIDEBAR TAB SWITCHING (lazy fragment loader) ──────────────────────────────
+const _activeTab = { name: null, btn: null };
+
+async function switchTab(name, btn) {
+    if (_activeTab.name === name) return;
+
+    // Notify the current tab it's being left (so it can stop mic/camera etc.)
+    if (_activeTab.name) {
+        window.dispatchEvent(new Event('_portal_tab_leave_' + _activeTab.name));
+    }
+
+    // Update sidebar active state
+    document.querySelectorAll('.sidebar-tab').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    _activeTab.name = name;
+    _activeTab.btn = btn;
+
+    // Load fragment
+    await portalLoadFragment('home_' + name, '#tab-content');
+
+    // Re-run loadDetails if the fragment has account display elements
+    if (['account', 'login'].includes(name)) await loadDetails();
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', async function () {
+    const user = localStorage.getItem('loggedInUser');
+    if (!user) { window.location.href = 'index.html'; return; }
+    currentUser = user.toLowerCase();
+
+    if (window.portalLocalStore) {
+        const storeState = await portalLocalStore.init(currentUser);
+        if (storeState.needsReconfirm) portalLocalStore.showReconnectBanner();
+        if (window.DB) DB.syncToLocalStore().catch(() => {});
+    }
+
+    portalInitNav();
+    portalInitImpersonationBanner();
+
+    window._portalStayLoggedIn = localStorage.getItem('_portal_sli_' + currentUser) === '1';
+    if (window._portalStayLoggedIn && window._resetIdleTimer) window._resetIdleTimer();
+
+    // Deep-link from index.html's "missing info" reminder — open straight to
+    // the Account tab instead of the usual blank "select a section" state.
+    if (sessionStorage.getItem('_portal_open_account_tab')) {
+        sessionStorage.removeItem('_portal_open_account_tab');
+        await switchTab('account', document.getElementById('sidebar-tab-account'));
+        return;
+    }
+
+    // Information is the one exception to "nothing loads until clicked" —
+    // it's local/offline (time, weather, battery, network) plus a single
+    // cheap settings read for the notice, so there's no real egress reason
+    // not to just show it immediately every time someone lands here.
+    await switchTab('information', document.getElementById('sidebar-tab-information'));
+});
+</script>
+
+<script src="assets/js/core/call_popup.js"></script>
+<script src="assets/js/core/portal_bottombar.js"></script>
+<script src="assets/js/core/portal_polish.js"></script>
+</body>
+</html>

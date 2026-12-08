@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="assets/js/core/portal_migrate.js"></script><script src="assets/js/core/portal_sw_register.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portal - Home</title>
+
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/img/favicon-16.png">
+<link rel="apple-touch-icon" href="assets/img/favicon-180.png">
+<link rel="shortcut icon" href="favicon.ico">
+<style>
+    :root { --portal-green: #ffffff; --portal-green-soft: #d9d9d9; --portal-red: #ff3f3f; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background-color: var(--portal-bg, #000); font-family: Arial, sans-serif; color: var(--portal-green); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+    #header { width: 100%; display: flex; align-items: center; border-bottom: 2px solid var(--portal-green); box-shadow: 0 0 12px var(--portal-green), inset 0 0 6px color-mix(in srgb, var(--portal-green) 8%, transparent); padding: 10px 24px; background: var(--portal-bg, #000); flex-shrink: 0; gap: 16px; }
+    #header-logo { height: 56px; width: auto; display: block; flex-shrink: 0; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--portal-green) 60%, transparent)); cursor: pointer; }
+    #header-titles { flex: 1; text-align: center; }
+    #header-spacer { width: 56px; flex-shrink: 0; }
+    #header-title { font-size: 28px; font-weight: bold; letter-spacing: 8px; text-shadow: 0 0 10px var(--portal-green), 0 0 2px var(--portal-green); }
+    #header-sub { font-size: 10px; letter-spacing: 2px; color: var(--portal-green-soft); text-shadow: 0 0 4px var(--portal-green-soft); margin-top: 5px; }
+
+    #navbar { width: 100%; display: flex; align-items: stretch; height: 45px; border-bottom: 1px solid var(--portal-green); background: var(--portal-bg, #000); flex-shrink: 0; overflow: hidden; }
+    .nav-btn { padding: 0 20px; background: transparent; border: none; border-right: 1px solid var(--portal-green); color: var(--portal-green); font-size: 12px; font-weight: bold; letter-spacing: 2.5px; cursor: pointer; transition: 0.15s; opacity: 0.6; flex-shrink: 0; white-space: nowrap; }
+    .nav-btn:hover { opacity: 1; background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); }
+    .nav-btn.active { opacity: 1; background: var(--portal-green); color: var(--portal-active-text, #000); box-shadow: 0 0 10px var(--portal-green); }
+    .nav-btn.active:hover { background: var(--portal-green); filter: brightness(1.2); }
+    #nav-settings { display: flex; align-items: center; justify-content: center; padding: 12px 18px; background: transparent; border: none; border-left: 1px solid var(--portal-green); color: var(--portal-green); cursor: pointer; opacity: 0.5; transition: 0.15s; margin-left: auto; }
+    #nav-settings svg { width: 19px; height: 19px; display: block; }
+    #nav-settings:hover, #nav-settings.active { opacity: 1; }
+    #nav-refresh { padding: 12px 18px; background: transparent; border: none; border-left: 1px solid var(--portal-green); color: var(--portal-green); font-size: 13px; cursor: pointer; opacity: 0.5; transition: 0.15s; }
+    #nav-refresh:hover { opacity: 1; }
+    #nav-logout { padding: 12px 24px; background: transparent; border: none; border-left: 1px solid var(--portal-green); color: var(--portal-green); font-size: 11px; letter-spacing: 2px; cursor: pointer; opacity: 0.5; transition: 0.15s; }
+    #nav-logout:hover { opacity: 1; color: var(--portal-red); }
+
+    #content { flex: 1; overflow-y: auto; background: var(--portal-bg, #000); }
+    #home { max-width: 980px; margin: 0 auto; padding: 32px 36px 48px; display: flex; flex-direction: column; gap: 22px; }
+    .hm-card { border: 1px solid var(--portal-green); background: var(--portal-bg, #000); box-shadow: 0 0 8px color-mix(in srgb, var(--portal-green) 8%, transparent), inset 0 0 3px color-mix(in srgb, var(--portal-green) 8%, transparent); padding: 18px 20px; }
+    .hm-label { font-size: 10px; letter-spacing: 3px; color: var(--portal-green); text-shadow: 0 0 4px var(--portal-green); border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 40%, transparent); padding-bottom: 8px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: baseline; }
+    .hm-label a { font-size: 10px; letter-spacing: 1.5px; color: var(--portal-green-soft); text-decoration: none; opacity: 0.7; text-shadow: none; }
+    .hm-label a:hover { opacity: 1; }
+    #hm-hello { font-size: 22px; letter-spacing: 4px; text-shadow: 0 0 6px var(--portal-green); }
+    #hm-date { font-size: 11px; letter-spacing: 2px; color: var(--portal-green-soft); opacity: 0.75; margin-top: 8px; }
+    .hm-meta { display: flex; gap: 28px; flex-wrap: wrap; margin-top: 16px; }
+    .hm-meta div { font-size: 10px; letter-spacing: 1.5px; color: var(--portal-green-soft); opacity: 0.75; }
+    .hm-meta b { display: block; font-size: 13px; color: var(--portal-green); letter-spacing: 1px; margin-top: 4px; font-weight: normal; opacity: 1; }
+    #hm-classes { margin-bottom: 22px; }
+    .hm-cls { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    .hm-cls > div { min-width: 0; padding: 4px 0; }
+    .hm-cls .k { font-size: 10px; letter-spacing: 3px; color: var(--portal-green-soft); opacity: 0.8; display: flex; justify-content: space-between; gap: 8px; }
+    .hm-cls .n { font-size: 20px; letter-spacing: 2px; margin: 8px 0 6px; overflow-wrap: anywhere; text-shadow: 0 0 6px color-mix(in srgb, var(--portal-green) 40%, transparent); }
+    .hm-cls .nx .n { font-size: 16px; text-shadow: none; }
+    .hm-cls .m { display: flex; align-items: center; gap: 7px; font-size: 11px; letter-spacing: 1.5px; color: var(--portal-green-soft); margin-top: 4px; flex-wrap: wrap; }
+    .hm-cls svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .hm-cls .nx { border-left: 1px solid color-mix(in srgb, var(--portal-green) 25%, transparent); padding-left: 22px; }
+    @media (max-width: 760px) { .hm-cls { grid-template-columns: 1fr; gap: 14px; } .hm-cls .nx { border-left: none; padding-left: 0; border-top: 1px solid color-mix(in srgb, var(--portal-green) 25%, transparent); padding-top: 12px; } }
+    .hm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    @media (max-width: 760px) { .hm-grid { grid-template-columns: 1fr; } #home { padding: 20px 16px 40px; } }
+    .hm-stats { display: flex; gap: 12px; }
+    .hm-stat { flex: 1; border: 1px solid color-mix(in srgb, var(--portal-green) 30%, transparent); padding: 12px 10px; text-align: center; text-decoration: none; color: var(--portal-green); cursor: pointer; }
+    .hm-stat:hover { border-color: var(--portal-green); background: color-mix(in srgb, var(--portal-green) 6%, var(--portal-bg, #000)); }
+    .hm-stat .n { font-size: 26px; letter-spacing: 1px; }
+    .hm-stat .t { font-size: 9px; letter-spacing: 1.5px; color: var(--portal-green-soft); opacity: 0.75; margin-top: 4px; }
+    .hm-stat.bad .n { color: var(--portal-red); }
+    .hm-item { display: block; padding: 10px 0; border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 10%, transparent); text-decoration: none; color: var(--portal-green); }
+    .hm-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .hm-item:hover .hm-item-name { text-shadow: 0 0 6px var(--portal-green); }
+    .hm-item-name { font-size: 13px; letter-spacing: 1px; }
+    .hm-item-sub { font-size: 10px; letter-spacing: 1px; color: var(--portal-green-soft); opacity: 0.7; margin-top: 3px; }
+    .hm-late { color: var(--portal-red); opacity: 1 !important; }
+    .hm-none { font-size: 11px; letter-spacing: 1px; color: var(--portal-green-soft); opacity: 0.6; }
+    .hm-wide { flex: 1 1 100%; min-width: 0; }
+    .hm-hint { font-size: 10px; letter-spacing: 1.5px; color: var(--portal-green-soft); opacity: 0.45; margin-top: 8px; }
+    .hm-retry { margin-top: 10px; padding: 8px 14px; min-height: 36px; background: transparent; border: 1px solid var(--portal-green); color: var(--portal-green); font-size: 10px; letter-spacing: 2px; cursor: pointer; }
+    .hm-retry:hover { background: var(--portal-green); color: var(--portal-active-text, #000); }
+    /* grey placeholder lines while data loads: same height as the real text, so the card does not jump */
+    .hm-skel { display: block; height: 11px; width: 62%; margin: 2px 0 10px; background: linear-gradient(90deg, #1a1a1a 25%, #2a2a2a 50%, #1a1a1a 75%); background-size: 200% 100%; animation: hm-shimmer 1.4s linear infinite; }
+    .hm-skel + .hm-skel { width: 38%; }
+    @keyframes hm-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+    @media (prefers-reduced-motion: reduce) { .hm-skel { animation: none; } }
+    .hm-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .hm-link { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 22px 10px; border: 1px solid color-mix(in srgb, var(--portal-green) 30%, transparent); text-decoration: none; color: var(--portal-green); font-size: 11px; letter-spacing: 2.5px; transition: 0.15s; }
+    .hm-link:hover { border-color: var(--portal-green); background: color-mix(in srgb, var(--portal-green) 6%, var(--portal-bg, #000)); box-shadow: 0 0 8px color-mix(in srgb, var(--portal-green) 25%, transparent); }
+    .hm-link svg { width: 30px; height: 30px; }
+
+/* Themed scrollbar — follows whatever colours the user has picked, same
+   variables as everything else on this page, so it updates live with them. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--portal-bg, #000); }
+::-webkit-scrollbar-thumb { background: var(--portal-green, #3fbf3f); border-radius: 5px; border: 2px solid var(--portal-bg, #000); }
+::-webkit-scrollbar-thumb:hover { background: var(--portal-green-soft, #6fdc6f); }
+* { scrollbar-width: thin; scrollbar-color: var(--portal-green, #3fbf3f) var(--portal-bg, #000); }
+</style>
+<script src="assets/js/config/supabase_config.js"></script>
+<script src="assets/js/core/portal_data.js"></script>
+<script src="assets/js/core/db.js"></script>
+<script src="assets/js/core/portal_local_store.js"></script>
+<script src="assets/js/core/portal_escape.js"></script>
+<script src="assets/js/core/portal_api.js"></script>
+<script src="assets/js/core/portal_core.js"></script>
+<script src="assets/js/core/portal_site_icons.js"></script>
+<script src="assets/js/core/portal_rmb.js"></script>
+<script src="assets/js/core/portal_dialog.js"></script>
+</head>
+<body>
+
+<!-- Impersonation banner -->
+<div id="imp-banner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:99999;background:#a0f;color:#000;text-align:center;padding:6px;font-size:11px;font-weight:bold;letter-spacing:2px;">
+    IMPERSONATING: <span id="imp-banner-name"></span> &nbsp;|&nbsp;
+    <span onclick="portalLogout()" style="cursor:pointer;text-decoration:underline;">RETURN TO ADMIN</span>
+</div>
+
+<div id="header">
+    <img id="header-logo" src="assets/img/Portal_Logo.png" alt="Portal" onclick="window.location.href='home.html'"/>
+    <div id="header-titles">
+        <div id="header-title">HOME</div>
+        <div id="header-sub">// PROTECTED WEBSITE //</div>
+    </div>
+    <div id="header-spacer"></div>
+</div>
+
+<div id="navbar" data-nav="home"></div>
+<script src="assets/js/core/portal_nav.js"></script>
+
+
+<div id="content">
+    <div id="home">
+        <div class="hm-card">
+            <div id="hm-hello">WELCOME</div>
+            <div id="hm-date"></div>
+            <div class="hm-meta">
+                <div>LAST LOGIN<b id="hm-last">—</b></div>
+                <div>LOGIN STREAK<b id="hm-streak">—</b></div>
+            </div>
+        </div>
+
+        <div class="hm-card" id="hm-classes" hidden></div>
+
+        <div class="hm-grid">
+            <div class="hm-card">
+                <div class="hm-label"><span>ASSIGNMENTS</span><a href="assignments.html">OPEN &rsaquo;</a></div>
+                <div class="hm-stats" id="hm-stats"><div class="hm-wide"><div class="hm-none" aria-label="Loading"><span class="hm-skel"></span><span class="hm-skel"></span></div></div></div>
+            </div>
+            <div class="hm-card">
+                <div class="hm-label"><span id="hm-next-label">COMING UP</span><a href="assignments.html">VIEW ALL &rsaquo;</a></div>
+                <div id="hm-next"><div class="hm-none" aria-label="Loading"><span class="hm-skel"></span><span class="hm-skel"></span></div></div>
+            </div>
+        </div>
+
+        <div class="hm-card">
+            <div class="hm-label"><span>QUICK LINKS</span></div>
+            <div class="hm-links">
+                <a class="hm-link" href="files.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg>FILES</a>
+                <a class="hm-link" href="websites.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg>WEBSITES</a>
+                <a class="hm-link" href="assignments.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="4" width="14" height="17" rx="1"/><path d="M9 4V2.8h6V4"/><path d="M8.5 11l1.7 1.7 3-3.2M8.5 17h7"/></svg>ASSIGNMENTS</a>
+                <a class="hm-link" href="messages.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>MESSAGES</a>
+                <a class="hm-link" href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>SETTINGS</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+'use strict';
+const esc = s => portalEscape(String(s == null ? '' : s));
+const fmtDue = ms => new Date(ms).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+function tickClock() {
+    const d = new Date();
+    document.getElementById('hm-date').textContent = (d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '  |  ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })).toUpperCase();
+}
+
+async function loadAccount() {
+    const a = await dbGetMyAccount();
+    if (!a) return;
+    const first = String(a.name || a.username || '').trim().split(/\s+/)[0];
+    document.getElementById('hm-hello').textContent = first ? 'WELCOME BACK, ' + first.toUpperCase() : 'WELCOME BACK';
+    if (a.last_login) {
+        const d = new Date(a.last_login), ts = d.toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' });
+        const day = d.toDateString() === new Date().toDateString() ? 'Today' : d.toDateString() === new Date(Date.now() - 864e5).toDateString() ? 'Yesterday' : d.toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' });
+        document.getElementById('hm-last').textContent = day + ' at ' + ts;
+    } else document.getElementById('hm-last').textContent = 'No login recorded yet';
+    const s = a.login_streak || 0;
+    document.getElementById('hm-streak').textContent = s > 0 ? s + ' day' + (s !== 1 ? 's' : '') : '—';
+}
+
+async function loadClasses() {
+    const box = document.getElementById('hm-classes');
+    let r = null; try { r = await dbClassesMine(); } catch (e) {}
+    if (!r || !r.hasClasses) { box.hidden = true; return; }
+    const f12 = hm => { const [h, m] = hm.split(':').map(Number); return ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); };
+    const door = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h12v17"/><path d="M4 21h16"/><circle cx="14.5" cy="12.5" r="0.8"/></svg>';
+    const clock = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+    const person = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7"/></svg>';
+    const teacherView = r.viewer && r.viewer.teacher;
+    const cell = (c, key, cls, empty) => {
+        if (!c) return '<div class="' + cls + '"><div class="k"><span>' + key + '</span></div><div class="n" style="opacity:.55">' + empty + '</div></div>';
+        return '<div class="' + cls + '"><div class="k"><span>' + key + '</span>' + (c.day && c.day !== 'Today' ? '<span>' + esc(c.day.toUpperCase()) + '</span>' : '') + '</div>'
+            + '<div class="n">' + esc(c.name) + '</div>'
+            + '<div class="m">' + clock + esc(c.period) + '  |  ' + f12(c.start) + ' to ' + f12(c.end) + '</div>'
+            + '<div class="m">' + door + (c.room ? 'ROOM ' + esc(c.room) : 'ROOM NOT SET') + '</div>'
+            + (!teacherView && c.teacher ? '<div class="m">' + person + esc(c.teacher.name || c.teacher.username) + '</div>' : '') + '</div>';
+    };
+    if (!r.now && !r.next && !r.enabled) { box.hidden = true; return; }
+    box.innerHTML = '<div class="hm-label"><span>CLASSES</span>' + (teacherView ? '<a href="classes.html">OPEN &rsaquo;</a>' : '<a href="classes.html">MY ATTENDANCE &rsaquo;</a>') + '</div><div class="hm-cls">'
+        + cell(r.now, 'NOW', 'nw', 'NO CLASS RIGHT NOW') + cell(r.next, 'NEXT', 'nx', 'NOTHING ELSE SCHEDULED') + '</div>';
+    box.hidden = false;
+}
+
+let _hmSkel = null;   // the grey placeholder lines from the page, kept so TRY AGAIN can put them back
+async function loadAssignments() {
+    const stats = document.getElementById('hm-stats'), next = document.getElementById('hm-next');
+    if (!_hmSkel && next.firstElementChild) _hmSkel = next.firstElementChild.cloneNode(true);
+    let data = null;
+    try { data = await dbAssignmentsList(); } catch (e) {}
+    if (!data) {
+        stats.innerHTML = '<div class="hm-wide"><div class="hm-none">// COULD NOT LOAD //</div><button type="button" class="hm-retry" id="hm-retry">TRY AGAIN</button></div>';
+        next.innerHTML = '<div class="hm-none">// COULD NOT LOAD //</div>';
+        document.getElementById('hm-retry').addEventListener('click', function () {
+            stats.replaceChildren(_hmSkel.cloneNode(true)); next.replaceChildren(_hmSkel.cloneNode(true)); loadAssignments();
+        });
+        return;
+    }
+    const now = Date.now(), cls = {}, me = String(data.me || '').toLowerCase();
+    (data.classes || []).forEach(c => cls[c.id] = c);
+    const asg = (data.assignments || []).filter(a => cls[a.classId]);
+    if (!asg.length) {
+        stats.innerHTML = (data.classes || []).length
+            ? '<div class="hm-wide"><div class="hm-none">// NO ASSIGNMENTS YET //</div><div class="hm-hint">NEW WORK SHOWS HERE AS SOON AS IT IS SET</div></div>'
+            : '<div class="hm-wide"><div class="hm-none">// NO CLASSES YET //</div><div class="hm-hint">YOUR WORK SHOWS HERE ONCE YOU ARE ADDED TO A CLASS</div></div>';
+        next.innerHTML = '<div class="hm-none">// NOTHING DUE //</div><div class="hm-hint">OPEN ASSIGNMENTS TO SEE PAST WORK</div>'; return;
+    }
+    const teaching = asg.filter(a => cls[a.classId].role === 'teacher'), learning = asg.filter(a => cls[a.classId].role === 'student');
+    const subOf = a => ((data.subs || {})[a.id] || {})[me];
+    const done = a => { const s = subOf(a); return !!s && s.status === 'turned_in'; };
+    const stat = (n, t, href, bad) => `<a class="hm-stat${bad && n ? ' bad' : ''}" href="${href}"><div class="n">${n}</div><div class="t">${t}</div></a>`;
+    let html = '', items = [];
+    if (learning.length || !teaching.length) {
+        html = stat(learning.filter(a => !done(a) && a.due >= now).length, 'TO DO', 'assignments.html')
+             + stat(learning.filter(a => !done(a) && a.due < now).length, 'OVERDUE', 'assignments.html', true)
+             + stat(learning.filter(done).length, 'TURNED IN', 'assignments.html');
+        items = learning.filter(a => !done(a)).map(a => ({ a, late: a.due < now, sub: cls[a.classId].name }));
+        document.getElementById('hm-next-label').textContent = 'COMING UP';
+    } else {
+        let handIns = 0;
+        teaching.forEach(a => (cls[a.classId].students || []).forEach(u => { const s = ((data.subs || {})[a.id] || {})[String(u).toLowerCase()]; if (s && s.status === 'turned_in') handIns++; }));
+        html = stat(teaching.filter(a => a.due >= now).length, 'OPEN', 'assignments.html')
+             + stat(teaching.filter(a => a.due < now).length, 'PAST DUE', 'assignments.html')
+             + stat(handIns, 'HAND-INS', 'assignments.html');
+        items = teaching.filter(a => a.due >= now).map(a => {
+            const st = cls[a.classId].students || [], t = st.filter(u => { const s = ((data.subs || {})[a.id] || {})[String(u).toLowerCase()]; return s && s.status === 'turned_in'; }).length;
+            return { a, late: false, sub: cls[a.classId].name + '  |  ' + t + ' of ' + st.length + ' turned in' };
+        });
+        document.getElementById('hm-next-label').textContent = 'DUE SOON';
+    }
+    stats.innerHTML = html;
+    // Overdue work first (it needs attention), then whatever is due soonest.
+    items.sort((x, y) => (y.late - x.late) || (x.a.due - y.a.due));
+    next.innerHTML = items.length ? items.slice(0, 5).map(i => `<a class="hm-item" href="assignments.html"><div class="hm-item-name">${esc(i.a.name)}</div><div class="hm-item-sub">${esc(i.sub)}</div><div class="hm-item-sub${i.late ? ' hm-late' : ''}">${i.late ? 'OVERDUE  |  ' : 'DUE '}${esc(fmtDue(i.a.due)).toUpperCase()}</div></a>`).join('') : '<div class="hm-none">// ALL CAUGHT UP //</div><div class="hm-hint">OPEN ASSIGNMENTS TO SEE PAST WORK</div>';
+}
+
+window.addEventListener('DOMContentLoaded', async function () {
+    const user = localStorage.getItem('loggedInUser');
+    if (!user) { window.location.href = 'index.html'; return; }
+    const currentUser = user.toLowerCase();
+
+    if (window.portalLocalStore) {
+        const storeState = await portalLocalStore.init(currentUser);
+        if (storeState.needsReconfirm) portalLocalStore.showReconnectBanner();
+        if (window.DB) DB.syncToLocalStore().catch(() => {});
+    }
+
+    portalInitNav();
+    portalInitImpersonationBanner();
+
+    window._portalStayLoggedIn = localStorage.getItem('_portal_sli_' + currentUser) === '1';
+    if (window._portalStayLoggedIn && window._resetIdleTimer) window._resetIdleTimer();
+
+    tickClock(); setInterval(tickClock, 15000);
+    loadAccount(); loadAssignments(); loadClasses(); setInterval(loadClasses, 60000);
+});
+</script>
+
+<script src="assets/js/core/call_popup.js"></script>
+<script src="assets/js/core/portal_bottombar.js"></script>
+<script src="assets/js/core/portal_polish.js"></script>
+</body>
+</html>

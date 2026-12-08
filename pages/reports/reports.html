@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="assets/js/core/portal_migrate.js"></script><script src="assets/js/core/portal_sw_register.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portal - Reports</title>
+
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/img/favicon-16.png">
+<link rel="apple-touch-icon" href="assets/img/favicon-180.png">
+<link rel="shortcut icon" href="favicon.ico">
+<style>
+    :root { --portal-green: #ffffff; --portal-green-soft: #d9d9d9; --portal-red: #ff3f3f; --portal-gray-text: #666; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background-color: var(--portal-bg, #000); font-family: Arial, sans-serif; color: var(--portal-green); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+    #header { width: 100%; display: flex; align-items: center; border-bottom: 2px solid var(--portal-green); box-shadow: 0 0 12px var(--portal-green), inset 0 0 6px color-mix(in srgb, var(--portal-green) 8%, transparent); padding: 10px 24px; background: var(--portal-bg, #000); flex-shrink: 0; gap: 16px; }
+    #header-logo { height: 56px; width: auto; display: block; flex-shrink: 0; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--portal-green) 60%, transparent)); cursor: pointer; }
+    #header-titles { flex: 1; text-align: center; }
+    #header-spacer { width: 56px; flex-shrink: 0; }
+    #header-title { font-size: 28px; font-weight: bold; letter-spacing: 8px; text-shadow: 0 0 10px var(--portal-green), 0 0 2px var(--portal-green); }
+    #header-sub { font-size: 10px; letter-spacing: 2px; color: var(--portal-green-soft); text-shadow: 0 0 4px var(--portal-green-soft); margin-top: 5px; }
+
+    #navbar { width: 100%; display: flex; align-items: stretch; height: 45px; border-bottom: 1px solid var(--portal-green); background: var(--portal-bg, #000); flex-shrink: 0; overflow: hidden; }
+    .nav-btn { padding: 0 20px; background: transparent; border: none; border-right: 1px solid var(--portal-green); color: var(--portal-green); font-size: 12px; font-weight: bold; letter-spacing: 2.5px; cursor: pointer; transition: 0.15s; opacity: 0.6; flex-shrink: 0; white-space: nowrap; }
+    .nav-btn:hover { opacity: 1; background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); }
+    .nav-btn.active { opacity: 1; background: var(--portal-green); color: var(--portal-active-text, #000); box-shadow: 0 0 10px var(--portal-green); }
+    .nav-btn.active:hover { background: var(--portal-green); filter: brightness(1.2); }
+    #nav-settings { display: flex; align-items: center; justify-content: center; padding: 0 18px; background: transparent; border: none; border-left: 1px solid var(--portal-green); color: var(--portal-green); cursor: pointer; opacity: 0.5; transition: 0.15s; margin-left: auto; }
+    #nav-settings svg { width: 19px; height: 19px; display: block; }
+    #nav-settings:hover, #nav-settings.active { opacity: 1; }
+    #nav-refresh { padding: 0 18px; background: transparent; border: none; border-left: 1px solid var(--portal-green); color: var(--portal-green); font-size: 13px; cursor: pointer; opacity: 0.5; transition: 0.15s; }
+    #nav-refresh:hover { opacity: 1; }
+    #nav-logout { padding: 0 24px; background: transparent; border: none; border-left: 1px solid var(--portal-green); color: var(--portal-green); font-size: 11px; letter-spacing: 2px; cursor: pointer; opacity: 0.5; transition: 0.15s; }
+    #nav-logout:hover { opacity: 1; color: var(--portal-red); }
+
+    #main { display: flex; flex: 1; overflow: hidden; background: var(--portal-bg, #000); }
+    .empty-msg { padding: 20px; font-size: 11px; letter-spacing: 1px; color: var(--portal-gray-text); text-align: center; line-height: 1.8; }
+    .long-overflow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+
+    /* ── REPORTS PAGE STYLES ── */
+    #sidebar { width: 180px; display: flex; flex-direction: column; background: var(--portal-bg, #000); flex-shrink: 0; overflow-y: auto; }
+    .sidebar-tab { padding: 13px 16px; background: transparent; border: none; border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 15%, transparent); color: var(--portal-green); font-size: 11px; letter-spacing: 1.5px; cursor: pointer; text-align: left; transition: 0.15s; opacity: 0.55; display: flex; align-items: center; justify-content: space-between; }
+    .sidebar-tab:hover { background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); opacity: 1; }
+    .sidebar-tab.active { opacity: 1; background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); border-left: 3px solid var(--portal-green); }
+
+    .panel-handle { width: 14px; flex-shrink: 0; background: var(--portal-bg, #000); border-right: 1px solid var(--portal-green); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--portal-green); font-size: 12px; user-select: none; transition: background 0.15s; }
+    .panel-handle:hover { background: color-mix(in srgb, var(--portal-green) 15%, transparent); }
+    #sidebar, #report-list-panel { transition: width 0.15s ease, min-width 0.15s ease, padding 0.15s ease; }
+    #sidebar.panel-collapsed, #report-list-panel.panel-collapsed { width: 0 !important; min-width: 0 !important; padding: 0 !important; border-right: none; overflow: hidden; }
+    .tab-badge { display: inline-block; background: #ff9900; color: #000; font-size: 9px; font-weight: bold; padding: 1px 5px; min-width: 16px; text-align: center; margin-left: 5px; visibility: hidden; }
+    .tab-badge.show { visibility: visible; }
+
+    #report-list-panel { width: 300px; display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden; background: var(--portal-bg, #000); }
+    #list-header { padding: 9px 14px; border-bottom: 1px solid #0d0d0d; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+    #list-count { font-size: 10px; letter-spacing: 2px; color: var(--portal-gray-text); }
+    .filter-btn { padding: 3px 8px; background: transparent; border: 1px solid #222; color: #444; font-family: Arial, sans-serif; font-size: 9px; letter-spacing: 1px; cursor: pointer; transition: 0.15s; }
+    .filter-btn.on { border-color: #ff9900; color: #ff9900; }
+    #stats-bar { padding: 7px 14px; border-bottom: 1px solid #0d0d0d; display: flex; gap: 14px; flex-shrink: 0; }
+    .stat-item { font-size: 9px; letter-spacing: 1px; color: #333; }
+    .stat-val { color: var(--portal-green); font-size: 11px; margin-right: 3px; }
+    #report-list { flex: 1; overflow-y: auto; }
+    #report-list::-webkit-scrollbar { width: 3px; }
+    #report-list::-webkit-scrollbar-thumb { background: var(--portal-green, #3fbf3f); }
+    .report-item { padding: 11px 14px; border-bottom: 1px solid #0d0d0d; cursor: pointer; transition: 0.1s; border-left: 3px solid transparent; }
+    .report-item:hover { background: color-mix(in srgb, var(--portal-green) 6%, var(--portal-bg, #000)); }
+    .report-item.selected { background: color-mix(in srgb, var(--portal-green) 10%, var(--portal-bg, #000)); border-left-color: var(--portal-green); }
+    .report-item.pending { border-left-color: #ff9900; }
+    .report-item.reviewed { border-left-color: #2a5a2a; }
+    .report-item.dismissed { border-left-color: #1a1a1a; }
+    .ri-top { display: flex; justify-content: space-between; margin-bottom: 3px; }
+    .ri-user { font-size: 11px; color: var(--portal-green); letter-spacing: 1px; }
+    .ri-time { font-size: 9px; color: #333; }
+    .ri-reason { font-size: 10px; color: #ff9900; margin-bottom: 2px; }
+    .ri-snip { font-size: 10px; color: #444; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 250px; }
+    .ri-meta { font-size: 9px; color: #333; margin-top: 3px; }
+    .sdot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+    .sdot.pending { background: #ff9900; }
+    .sdot.reviewed { background: #2a5a2a; }
+    .sdot.dismissed { background: #333; }
+    .list-section-hdr { padding: 5px 14px; font-size: 9px; letter-spacing: 2px; color: #222; border-bottom: 1px solid #0a0a0a; background: #030303; }
+
+    #detail-panel { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+    #detail-panel::-webkit-scrollbar { width: 3px; }
+    #detail-panel::-webkit-scrollbar-thumb { background: var(--portal-green, #3fbf3f); }
+    #detail-empty { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; opacity: 0.3; }
+    #detail-empty .di { font-size: 36px; }
+    #detail-empty p { font-size: 11px; letter-spacing: 2px; color: var(--portal-green); }
+    #detail-body { padding: 22px 26px; display: flex; flex-direction: column; gap: 14px; }
+    #detail-hdr { display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; border-bottom: 1px solid #111; }
+    #detail-hdr-title { font-size: 13px; letter-spacing: 3px; text-shadow: 0 0 4px var(--portal-green); }
+    .detail-status { font-size: 10px; letter-spacing: 2px; padding: 3px 10px; border: 1px solid; }
+    .detail-status.pending { color: #ff9900; border-color: #ff9900; }
+    .detail-status.reviewed { color: #3fbf3f; border-color: #3fbf3f; }
+    .detail-status.dismissed { color: #444; border-color: #333; }
+    .dgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .dcard { border: 1px solid #111; padding: 11px; }
+    .dcard.full { grid-column: 1/-1; }
+    .dcard-lbl { font-size: 9px; letter-spacing: 2px; color: #333; margin-bottom: 5px; }
+    .dcard-val { font-size: 12px; color: var(--portal-green-soft); letter-spacing: 1px; }
+    .dcard-val.orange { color: #ff9900; }
+    .dcard-val.content-box { background: #050505; border: 1px solid #111; padding: 10px; font-size: 11px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; color: #888; margin-top: 4px; }
+    .act-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .act-btn { padding: 8px 16px; border: none; font-family: Arial, sans-serif; font-size: 11px; font-weight: bold; letter-spacing: 2px; cursor: pointer; transition: 0.15s; }
+    .act-btn.g { background: var(--portal-green); color: #000; }
+    .act-btn.g:hover { box-shadow: 0 0 8px var(--portal-green); }
+    .act-btn.o { background: transparent; border: 1px solid #333; color: #555; }
+    .act-btn.o:hover { border-color: #666; color: #888; }
+    .act-btn.r { background: transparent; border: 1px solid var(--portal-red); color: var(--portal-red); }
+    .act-btn.r:hover { background: var(--portal-red); color: #000; }
+    .act-btn.y { background: transparent; border: 1px solid #ff9900; color: #ff9900; }
+    .act-btn.y:hover { background: #ff9900; color: #000; }
+    @media (max-width: 700px) {
+        #main { flex-direction: column; }
+        .panel-handle { display: none !important; }
+        #sidebar { width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; flex: 0 0 auto; border-right: none; border-bottom: 1px solid var(--portal-green); }
+        #sidebar .sidebar-tab { width: auto; white-space: nowrap; padding: 12px 14px; border-left: none; }
+        #report-list-panel { width: auto; flex: 1 1 auto; min-height: 0; }
+        #detail-panel { display: none; flex: 1 1 auto; min-height: 0; overflow-y: auto; flex-direction: column; }
+        body.rp-detail #report-list-panel, body.rp-detail #sidebar { display: none; }
+        body.rp-detail #detail-panel { display: flex; }
+        #detail-body { padding: 14px; }
+        #rp-back { display: block; margin: 8px; background: transparent; border: 1px solid var(--portal-green); color: var(--portal-green); font: inherit; font-size: 11px; font-weight: bold; letter-spacing: 1.5px; padding: 8px 10px; min-height: 36px; cursor: pointer; align-self: flex-start; }
+    }
+    @media (min-width: 701px) { #rp-back { display: none; } }
+</style>
+
+<script src="assets/js/config/supabase_config.js"></script>
+<script src="assets/js/core/portal_data.js"></script>
+<script src="assets/js/core/db.js"></script>
+<script src="assets/js/core/portal_local_store.js"></script>
+<script src="assets/js/core/portal_escape.js"></script>
+<script src="assets/js/core/portal_core.js"></script>
+<script src="assets/js/core/portal_api.js"></script>
+<script>
+// Server-side access gate. The page's own localStorage checks decide only what
+// is DRAWN — they are attacker-controlled, so they cannot be the real check.
+// This asks the server what this account actually holds and replaces the page
+// if the answer is no, so a tampered _portal_access value shows an access-denied
+// screen rather than a working-looking admin panel whose buttons all 403.
+(function () {
+    if (typeof window.portalRequireArea === 'function') {
+        window.portalRequireArea('Admin');
+    }
+})();
+</script>
+<script src="assets/js/core/portal_site_icons.js"></script>
+<script src="assets/js/core/portal_rmb.js"></script>
+<script src="assets/js/core/portal_dialog.js"></script>
+</head>
+<body>
+
+<div id="imp-banner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:99999;background:#a0f;color:#000;text-align:center;padding:6px;font-size:11px;font-weight:bold;letter-spacing:2px;">
+    👤 IMPERSONATING: <span id="imp-banner-name"></span> &nbsp;|&nbsp;
+    <span onclick="portalLogout()" style="cursor:pointer;text-decoration:underline;">RETURN TO ADMIN</span>
+</div>
+
+<div id="header">
+    <img id="header-logo" src="assets/img/Portal_Logo.png" alt="Portal" onclick="window.location.href='home.html'"/>
+    <div id="header-titles">
+        <div id="header-title">REPORTS</div>
+        <div id="header-sub">// PROTECTED WEBSITE //</div>
+    </div>
+    <div id="header-spacer"></div>
+</div>
+
+<div id="navbar" data-nav="reports"></div>
+<script src="assets/js/core/portal_nav.js"></script>
+
+<div id="main">
+    <!-- SIDEBAR -->
+    <div id="sidebar">
+        <button class="sidebar-tab" id="tab-messages" onclick="switchSection('messages')"><span>💬 MESSAGES</span> <span class="tab-badge" id="badge-messages"></span></button>
+        <button class="sidebar-tab" id="tab-files" onclick="switchSection('files')"><span>📁 FILES</span> <span class="tab-badge" id="badge-files"></span></button>
+        <button class="sidebar-tab" id="tab-games" onclick="switchSection('games')" style="display:none;"><span>🎮 GAMES</span> <span class="tab-badge" id="badge-games"></span></button>
+        <button class="sidebar-tab" id="tab-hacks" onclick="switchSection('hacks')" style="display:none;"><span>💻 HACKS</span> <span class="tab-badge" id="badge-hacks"></span></button>
+    </div>
+    <div class="panel-handle" id="sidebar-handle" onclick="togglePanel('sidebar')">‹</div>
+
+    <!-- LIST -->
+    <div id="report-list-panel">
+        <div id="list-header">
+            <span id="list-count">0 REPORTS</span>
+            <div style="display:flex;gap:4px;">
+                <button class="filter-btn on" id="fbtn-pending" onclick="setFilter('pending')">PENDING</button>
+                <button class="filter-btn" id="fbtn-all" onclick="setFilter('all')">ALL</button>
+            </div>
+        </div>
+        <div id="stats-bar">
+            <div class="stat-item"><span class="stat-val" id="stat-p">0</span>PENDING</div>
+            <div class="stat-item"><span class="stat-val" id="stat-r">0</span>REVIEWED</div>
+            <div class="stat-item"><span class="stat-val" id="stat-d">0</span>DISMISSED</div>
+        </div>
+        <div id="report-list"><div class="empty-msg">// SELECT A SECTION //</div></div>
+    </div>
+
+    <div class="panel-handle" id="report-list-panel-handle" onclick="togglePanel('report-list-panel')">‹</div>
+
+    <!-- DETAIL -->
+    <div id="detail-panel">
+        <div id="detail-empty">
+            <div class="di">🚨</div>
+            <p>// SELECT A REPORT //</p>
+        </div>
+        <div id="detail-body" style="display:none;"></div>
+    </div>
+</div>
+
+<!-- Hidden container — section fragments inject nothing visible here, they just gate/init -->
+<div id="section-init" style="display:none;"></div>
+
+<script>
+'use strict';
+
+let currentUser = '', isAdmin = false, isTeacherAdmin = false;
+
+function togglePanel(panelId) {
+    const panel = document.getElementById(panelId);
+    const handle = document.getElementById(panelId + '-handle');
+    if (!panel) return;
+    const collapsed = panel.classList.toggle('panel-collapsed');
+    if (handle) handle.textContent = collapsed ? '›' : '‹';
+}
+let allReports = [], activeSection = 'messages', activeFilter = 'pending', selectedReport = null;
+
+// ── SECTION SWITCH (lazy-loads a tiny per-section fragment) ──────────────────
+async function switchSection(sec) {
+    if (isTeacherAdmin && (sec === 'games' || sec === 'hacks')) return;
+    activeSection = sec;
+    document.querySelectorAll('.sidebar-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('tab-' + sec).classList.add('active');
+    selectedReport = null;
+    document.getElementById('detail-empty').style.display = 'flex';
+    document.getElementById('detail-body').style.display = 'none';
+
+    // Section fragments are tiny (no visible markup, just confirm section gating);
+    // the underlying list/detail rendering is shared since it's the same data shape
+    // across all 4 sections and duplicating it 4x wouldn't save egress.
+    await portalLoadFragment('reports_' + sec, '#section-init');
+
+    // Reports data is no longer eager-loaded on page init — fetch it now if
+    // this is the first section tab the user has clicked this session.
+    if (!allReports.length) await loadReports();
+    else renderList();
+}
+
+function setFilter(f) {
+    activeFilter = f;
+    document.getElementById('fbtn-pending').classList.toggle('on', f === 'pending');
+    document.getElementById('fbtn-all').classList.toggle('on', f === 'all');
+    renderList();
+}
+
+function getFiltered() {
+    let r = allReports.filter(x => x.source === activeSection);
+    if (activeFilter === 'pending') r = r.filter(x => x.status === 'pending');
+    return r;
+}
+
+function renderList() {
+    const list = document.getElementById('report-list');
+    const filtered = getFiltered();
+    const pending = filtered.filter(r => r.status === 'pending');
+    const done = filtered.filter(r => r.status !== 'pending');
+    document.getElementById('list-count').innerText = filtered.length + ' REPORT' + (filtered.length !== 1 ? 'S' : '');
+    if (!filtered.length) { list.innerHTML = '<div class="empty-msg">// NO ' + (activeFilter === 'pending' ? 'PENDING ' : '') + 'REPORTS //</div>'; return; }
+    list.innerHTML = '';
+    const addItems = (items, label) => {
+        if (!items.length) return;
+        if (activeFilter === 'all') {
+            const h = document.createElement('div'); h.className = 'list-section-hdr'; h.innerText = label; list.appendChild(h);
+        }
+        items.forEach(r => {
+            const src = { messages: '💬', files: '📁', games: '🎮', hacks: '💻' }[r.source] || '⚠';
+            const t = new Date(r.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+            const d = document.createElement('div');
+            d.className = 'report-item ' + r.status + (selectedReport && selectedReport.id === r.id ? ' selected' : '');
+            d.innerHTML = `<div class="ri-top"><span class="ri-user"><span class="sdot ${portalEscapeAttr(r.status)}"></span>${portalEscape(r.target_user)}</span><span class="ri-time">${portalEscape(t)}</span></div><div class="ri-reason">${portalEscape(r.reason)}</div><div class="ri-snip">${portalEscape((r.content||'').slice(0,65))}</div><div class="ri-meta">${portalEscape(src)} ${portalEscape(r.source).toUpperCase()} · ${r.reported_by==='AUTO-BOT'?'🤖 AUTO-BOT':'👤 '+portalEscape(r.reported_by)}</div>`;
+            d.onclick = () => selectReport(r);
+            list.appendChild(d);
+        });
+    };
+    addItems(pending, '⏳ PENDING REVIEW');
+    addItems(done, '✅ REVIEWED / DISMISSED');
+}
+
+function updateBadges() {
+    ['messages', 'files', 'games', 'hacks'].forEach(sec => {
+        const b = document.getElementById('badge-' + sec); if (!b) return;
+        const n = allReports.filter(r => r.source === sec && r.status === 'pending').length;
+        b.innerText = n; b.classList.toggle('show', n > 0);
+    });
+    document.getElementById('stat-p').innerText = allReports.filter(r => r.status === 'pending').length + ' ';
+    document.getElementById('stat-r').innerText = allReports.filter(r => r.status === 'reviewed').length + ' ';
+    document.getElementById('stat-d').innerText = allReports.filter(r => r.status === 'dismissed').length + ' ';
+}
+
+function selectReport(r) {
+    selectedReport = r;
+    renderList();
+    const src = { messages: '💬', files: '📁', games: '🎮', hacks: '💻' }[r.source] || '⚠';
+    const t = new Date(r.timestamp).toLocaleString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const acts = r.status === 'pending'
+        ? `<button class="act-btn g" onclick="updateReport('${r.id}','reviewed')">✓ MARK REVIEWED</button><button class="act-btn o" onclick="updateReport('${r.id}','dismissed')">✕ DISMISS</button><button class="act-btn r" onclick="deleteReport('${r.id}')">🗑 DELETE</button>`
+        : `<button class="act-btn y" onclick="updateReport('${r.id}','pending')">↩ REOPEN</button><button class="act-btn r" onclick="deleteReport('${r.id}')">🗑 DELETE</button>`;
+    document.getElementById('detail-empty').style.display = 'none';
+    document.getElementById('detail-body').style.display = 'flex';
+    document.getElementById('detail-body').innerHTML = `
+        <div id="detail-hdr"><div id="detail-hdr-title">🚨 REPORT DETAIL</div><div class="detail-status ${r.status}">${r.status.toUpperCase()}</div></div>
+        <div class="dgrid">
+            <div class="dcard"><div class="dcard-lbl">REPORTED USER</div><div class="dcard-val">${portalEscape(r.target_user)}</div></div>
+            <div class="dcard"><div class="dcard-lbl">SOURCE</div><div class="dcard-val">${src} ${portalEscape(r.source).toUpperCase()}</div></div>
+            <div class="dcard"><div class="dcard-lbl">REPORTED BY</div><div class="dcard-val">${r.reported_by==='AUTO-BOT'?'🤖 AUTO-BOT':'👤 '+portalEscape(r.reported_by)}</div></div>
+            <div class="dcard"><div class="dcard-lbl">DATE & TIME</div><div class="dcard-val">${t}</div></div>
+            <div class="dcard full"><div class="dcard-lbl">REASON</div><div class="dcard-val orange">${portalEscape(r.reason)}</div></div>
+            <div class="dcard full"><div class="dcard-lbl">FLAGGED CONTENT</div><div class="dcard-val content-box">${portalEscape(r.content||'(no content snippet)')}</div></div>
+            ${r.reviewed_by?`<div class="dcard full"><div class="dcard-lbl">REVIEWED BY</div><div class="dcard-val">${portalEscape(r.reviewed_by)}${r.reviewed_at?' · '+new Date(r.reviewed_at).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):''}</div></div>`:''}
+            ${r.resolution_notes?`<div class="dcard full"><div class="dcard-lbl">RESOLUTION NOTES</div><div class="dcard-val content-box">${portalEscape(r.resolution_notes)}</div></div>`:''}
+        </div>
+        <div class="act-row">${acts}</div>`;
+}
+
+async function updateReport(id, status) {
+    let notes = null;
+    if (status === 'reviewed' || status === 'dismissed') {
+        notes = await portalPrompt(status === 'reviewed'
+            ? 'Optional note on how this was resolved (e.g. what action was taken):'
+            : 'Optional note on why this is being dismissed:', '');
+        if (notes === null) return; // cancelled
+    }
+    const updates = { status, reviewed_by: currentUser, reviewed_at: Date.now() };
+    if (notes) updates.resolution_notes = notes.trim();
+    if (status === 'pending') updates.resolution_notes = null; // reopening clears the old resolution note
+    await dbUpdateReport(id, updates);
+    await loadReports();
+    if (selectedReport && selectedReport.id === id) { const u = allReports.find(r => r.id === id); if (u) selectReport(u); }
+}
+
+async function deleteReport(id) {
+    if (!await portalConfirm('Delete this report permanently?')) return;
+    await dbDeleteReport(id);
+    selectedReport = null;
+    document.getElementById('detail-empty').style.display = 'flex';
+    document.getElementById('detail-body').style.display = 'none';
+    await loadReports();
+}
+
+async function loadReports() {
+    allReports = await dbGetReports();
+    if (isTeacherAdmin) allReports = allReports.filter(r => r.source !== 'games' && r.source !== 'hacks');
+    updateBadges();
+    renderList();
+}
+
+// ── INIT ───────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', async function () {
+    if (window.DB) await DB._initPromise;
+    const u = localStorage.getItem('loggedInUser');
+    if (!u) { window.location.href = 'index.html'; return; }
+    currentUser = u;
+
+    if (window.portalLocalStore) {
+        const storeState = await portalLocalStore.init(currentUser);
+        if (storeState.needsReconfirm) portalLocalStore.showReconnectBanner();
+    }
+    const acc = await dbGetMyAccount();
+    if (!acc) { window.location.href = 'index.html'; return; }
+    isAdmin = (Array.isArray(acc.access) && acc.access.includes('Admin')) || acc.is_superadmin;
+    if (!isAdmin) {
+        document.getElementById('main').innerHTML = '<div style="flex:1;display:flex;justify-content:center;align-items:center;font-size:12px;letter-spacing:2px;color:var(--portal-green-soft);opacity:0.4;">// ACCESS DENIED //</div>';
+        return;
+    }
+    // Teacher-Admin (role: teacher, Admin access) sees everything an admin
+    // sees except Games/Hacks — same content restriction as a plain teacher
+    // gets in websites.html. Student-Admin (role: student, including
+    // Restricted) sees everything.
+    isTeacherAdmin = acc.role === 'teacher';
+    if (!isTeacherAdmin) {
+        document.getElementById('tab-games').style.display = '';
+        document.getElementById('tab-hacks').style.display = '';
+    }
+
+    portalInitNav();
+    portalInitImpersonationBanner();
+
+    // No section loads automatically — nothing is fetched (including the
+    // report list itself) until the user clicks a section tab.
+});
+</script>
+
+<script src="assets/js/core/call_popup.js"></script>
+<script src="assets/js/core/portal_bottombar.js"></script>
+<script src="assets/js/core/portal_polish.js"></script>
+<script>
+(function () {
+    var body = document.getElementById('detail-body'), panel = document.getElementById('detail-panel');
+    if (!body || !panel) return;
+    var b = document.createElement('button');
+    b.id = 'rp-back'; b.type = 'button'; b.textContent = 'BACK'; b.setAttribute('aria-label', 'Back to the list');
+    b.addEventListener('click', function () { document.body.classList.remove('rp-detail'); });
+    panel.insertBefore(b, panel.firstChild);
+    var last = '';
+    new MutationObserver(function () {
+        var shown = body.style.display !== 'none';
+        if (shown && last !== 'on') document.body.classList.add('rp-detail');
+        if (!shown) document.body.classList.remove('rp-detail');
+        last = shown ? 'on' : 'off';
+    }).observe(body, { attributes: true, attributeFilter: ['style'] });
+})();
+</script>
+</body>
+</html>

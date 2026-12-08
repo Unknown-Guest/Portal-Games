@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="assets/js/core/portal_migrate.js"></script><script src="assets/js/core/portal_sw_register.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>
+(function(){
+    sessionStorage.setItem('portal_admin_tab', 'messages_settings');
+    window.location.replace('admin.html');
+})();
+</script>
+<meta http-equiv="refresh" content="0;url=admin.html">
+<script src="assets/js/core/portal_api.js"></script>
+<script>
+// Server-side access gate. The page's own localStorage checks decide only what
+// is DRAWN — they are attacker-controlled, so they cannot be the real check.
+// This asks the server what this account actually holds and replaces the page
+// if the answer is no, so a tampered _portal_access value shows an access-denied
+// screen rather than a working-looking admin panel whose buttons all 403.
+(function () {
+    if (typeof window.portalRequireArea === 'function') {
+        window.portalRequireArea('Admin');
+    }
+})();
+</script>
+</head>
+<body></body>
+</html>

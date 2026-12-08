@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="assets/js/core/portal_migrate.js"></script><script src="assets/js/core/portal_sw_register.js"></script><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portal - Notifications</title>
+
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/img/favicon-16.png">
+<link rel="apple-touch-icon" href="assets/img/favicon-180.png">
+<link rel="shortcut icon" href="favicon.ico">
+<style>
+    :root { --portal-green: #ffffff; --portal-green-soft: #d9d9d9; --portal-red: #ff3f3f; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background-color: var(--portal-bg, #000); font-family: Arial, sans-serif; color: var(--portal-green); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+    #header { width: 100%; display: flex; align-items: center; border-bottom: 2px solid var(--portal-green); box-shadow: 0 0 12px var(--portal-green), inset 0 0 6px color-mix(in srgb, var(--portal-green) 8%, transparent); padding: 10px 24px; background: var(--portal-bg, #000); flex-shrink: 0; }
+    #header-logo { height: 56px; width: auto; display: block; flex-shrink: 0; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--portal-green) 60%, transparent)); cursor: pointer; }
+    #header-titles { flex: 1; text-align: center; }
+    #header-spacer { width: 56px; flex-shrink: 0; }
+    #header-title { font-size: 28px; font-weight: bold; letter-spacing: 8px; text-shadow: 0 0 10px var(--portal-green), 0 0 2px var(--portal-green); }
+    #header-sub { font-size: 10px; letter-spacing: 2px; color: var(--portal-green-soft); margin-top: 5px; }
+
+    /* Toolbar: BACK on the left, filters + mark-all on the right */
+    #toolbar { width: 100%; display: flex; align-items: stretch; height: 45px; min-height: 45px; max-height: 45px; position: relative; z-index: 30; border-bottom: 1px solid var(--portal-green); background: var(--portal-bg, #000); flex-shrink: 0; }
+    .tb-btn { display: flex; align-items: center; gap: 8px; padding: 0 20px; background: transparent; border: none; border-right: 1px solid var(--portal-green); color: var(--portal-green); font-size: 12px; font-weight: bold; letter-spacing: 2.5px; cursor: pointer; opacity: .65; transition: .15s; }
+    .tb-btn:hover { opacity: 1; background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); }
+    .tb-btn.active { opacity: 1; background: var(--portal-green); color: var(--portal-active-text, #000); }
+    .tb-btn svg { width: 16px; height: 16px; }
+    #tb-fill { flex: 1; }
+    .tb-btn.right { border-right: none; border-left: 1px solid var(--portal-green); }
+
+    /* Second row: filter by type */
+    #types { width: 100%; display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 24px; border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 25%, transparent); background: var(--portal-bg, #000); flex-shrink: 0; align-items: center; }
+    #types-label { font-size: 10px; letter-spacing: 2px; color: var(--portal-green-soft); opacity: .7; margin-right: 6px; }
+    .chip { --c: var(--portal-green); display: flex; align-items: center; gap: 8px; padding: 7px 14px; background: transparent; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); color: var(--c); font-size: 11px; font-weight: bold; letter-spacing: 2px; cursor: pointer; transition: .15s; }
+    .chip svg { width: 14px; height: 14px; }
+    .chip:hover { background: color-mix(in srgb, var(--c) 12%, transparent); }
+    .chip.active { background: var(--c); color: #000; border-color: var(--c); }
+    .chip-n { font-size: 10px; padding: 1px 6px; border: 1px solid currentColor; opacity: .85; }
+    .dd { position: relative; display: flex; }
+    .dd-btn { display: flex; align-items: center; gap: 10px; padding: 0 20px; background: transparent; border: none; border-right: 1px solid var(--portal-green); color: var(--portal-green); font-size: 12px; font-weight: bold; letter-spacing: 2.5px; cursor: pointer; opacity: .65; transition: .15s; white-space: nowrap; }
+    .dd-btn:hover, .dd.open .dd-btn { opacity: 1; background: color-mix(in srgb, var(--portal-green) 8%, var(--portal-bg, #000)); }
+    .dd-btn svg { width: 100%; height: 100%; display: block; }
+    .dd-arrow { width: 10px; height: 10px; display: inline-block; transition: .15s; } .dd.open .dd-arrow { transform: rotate(180deg); }
+    .dd-ico { width: 16px; height: 16px; display: inline-block; }
+    .dd-count { font-size: 10px; padding: 1px 6px; border: 1px solid currentColor; letter-spacing: 1px; }
+    .dd-menu { max-height: calc(100vh - 130px); overflow-y: auto; display: none; position: absolute; top: 100%; left: 0; min-width: 330px; z-index: 40; background: var(--portal-bg, #000); border: 1px solid var(--portal-green); border-top: none; box-shadow: 0 6px 18px rgba(0,0,0,.8), 0 0 10px color-mix(in srgb, var(--portal-green) 20%, transparent); }
+    .dd.open .dd-menu { display: block; }
+    .dd-row { --c: var(--portal-green); display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-bottom: 1px solid color-mix(in srgb, var(--portal-green) 15%, transparent); cursor: pointer; color: var(--c); font-size: 11px; font-weight: bold; letter-spacing: 2px; }
+    .dd-row:last-child { border-bottom: none; }
+    .dd-row:hover { background: color-mix(in srgb, var(--c) 10%, transparent); }
+    .dd-row .ri { width: 15px; height: 15px; flex-shrink: 0; display: inline-block; } .dd-row .ri svg { width: 100%; height: 100%; display: block; }
+    .dd-row .lbl { flex: 1; white-space: nowrap; } .dd-row .chip-n { font-size: 10px; padding: 1px 6px; border: 1px solid currentColor; opacity: .85; }
+    .dd-row .toggle-switch { margin-left: 6px; }
+    .toggle-switch { position: relative; display: inline-block; width: 46px; height: 24px; flex-shrink: 0; }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .toggle-slider { position: absolute; cursor: pointer; inset: 0; background: color-mix(in srgb, var(--portal-green) 12%, #111); border: 1px solid color-mix(in srgb, var(--portal-green) 35%, transparent); transition: 0.2s; }
+    .toggle-slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background: color-mix(in srgb, var(--portal-green) 40%, transparent); transition: 0.2s; }
+    .toggle-switch input:checked + .toggle-slider { background: color-mix(in srgb, var(--portal-green) 18%, #000); border-color: var(--portal-green); box-shadow: 0 0 6px var(--portal-green); }
+    .toggle-switch input:checked + .toggle-slider:before { transform: translateX(22px); background: var(--portal-green); box-shadow: 0 0 4px var(--portal-green); }
+    .tb-btn.spin svg { animation: nspin .8s linear infinite; }
+    @keyframes nspin { to { transform: rotate(360deg); } }
+    .nt-del { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; display: none; align-items: center; justify-content: center; background: transparent; border: 1px solid color-mix(in srgb, var(--portal-red) 50%, transparent); color: var(--portal-red); cursor: pointer; }
+    .nt-del svg { width: 14px; height: 14px; }
+    .nt-del:hover { background: var(--portal-red); color: #000; }
+    .nt:hover .nt-del, .nt:focus-within .nt-del { display: flex; }
+    @media (hover: none) { .nt-del { display: flex; } }
+    .nt-top { padding-right: 34px; }
+    .nt.gone { opacity: 0; transform: translateX(14px); transition: .2s; }
+    #content { flex: 1; overflow-y: auto; background: var(--portal-bg, #000); }
+    #wrap { max-width: 780px; margin: 0 auto; padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 12px; }
+
+    .nt { --c: var(--portal-green); position: relative; border: 1px solid color-mix(in srgb, var(--c) 28%, transparent); background: var(--portal-bg, #000); padding: 14px 18px 14px 20px; display: flex; gap: 14px; transition: .15s; }
+    .nt::before { content: ""; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 3px; background: var(--c); opacity: .35; }
+    .nt.unread { border-color: color-mix(in srgb, var(--c) 70%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 14%, transparent); }
+    .nt.unread::before { opacity: 1; }
+    .nt-ico { flex-shrink: 0; width: 34px; height: 34px; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); color: var(--c); display: flex; align-items: center; justify-content: center; }
+    .nt-ico svg { width: 18px; height: 18px; }
+    .nt-main { flex: 1; min-width: 0; }
+    .nt-top { display: flex; align-items: baseline; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
+    .nt-title { font-size: 13px; font-weight: bold; letter-spacing: 1.5px; }
+    .nt.unread .nt-title::after { content: "NEW"; margin-left: 10px; font-size: 9px; letter-spacing: 2px; padding: 2px 6px; background: var(--c); color: #000; vertical-align: 1px; }
+    .nt-time { font-size: 10px; letter-spacing: 1px; color: var(--portal-green-soft); opacity: .7; white-space: nowrap; }
+    .nt-body { font-size: 12px; line-height: 1.65; color: var(--portal-green-soft); margin-top: 6px; letter-spacing: .3px; }
+    .nt-actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+    .nt-btn { padding: 8px 18px; background: transparent; border: 1px solid var(--portal-green); color: var(--portal-green); font-size: 11px; font-weight: bold; letter-spacing: 2px; cursor: pointer; transition: .15s; }
+    .nt-btn svg { width: 12px; height: 12px; vertical-align: -2px; margin-right: 6px; }
+    .nt-btn:hover { background: var(--portal-green); color: #000; }
+    .nt-btn.deny { border-color: var(--portal-red); color: var(--portal-red); }
+    .nt-btn.deny:hover { background: var(--portal-red); color: #000; }
+    .nt-btn[disabled] { opacity: .4; pointer-events: none; }
+    .nt-tag { font-size: 10px; letter-spacing: 2px; padding: 4px 10px; border: 1px solid currentColor; }
+    .nt-tag.ok { color: #3fbf3f; } .nt-tag.no { color: var(--portal-red); } .nt-tag.wait { color: #ffcc00; }
+    .nt-err { font-size: 10px; letter-spacing: 1px; color: var(--portal-red); }
+    #empty { text-align: center; padding: 70px 20px; font-size: 11px; letter-spacing: 3px; color: var(--portal-green-soft); opacity: .6; }
+    #empty svg { width: 34px; height: 34px; display: block; margin: 0 auto 14px; opacity: .7; }
+    #note { font-size: 10px; letter-spacing: 1px; color: var(--portal-green-soft); opacity: .7; text-align: center; padding: 10px; border: 1px dashed color-mix(in srgb, var(--portal-green) 35%, transparent); }
+    @media (max-width: 640px) { #header { padding: 10px 14px; } #header-title { font-size: 16px; letter-spacing: 3px; } #header-logo { height: 34px; } #header-sub { display: none; } #header-spacer { width: 8px; } #toolbar { overflow-x: auto; } .tb-btn { flex-shrink: 0; } .tb-btn { padding: 0 12px; letter-spacing: 1.5px; } #wrap { padding: 18px 12px 40px; } .tb-btn span { display: none; } }
+</style>
+<script src="assets/js/core/portal_data.js"></script>
+<script src="assets/js/core/db.js"></script>
+<script src="assets/js/core/portal_local_store.js"></script>
+<script src="assets/js/core/portal_escape.js"></script>
+<script src="assets/js/core/portal_api.js"></script>
+<script src="assets/js/core/portal_core.js"></script>
+<script src="assets/js/core/portal_site_icons.js"></script>
+<script src="assets/js/core/portal_dialog.js"></script>
+</head>
+<body>
+
+<div id="header">
+    <img id="header-logo" src="assets/img/Portal_Logo.png" alt="Portal" onclick="window.location.href='home.html'"/>
+    <div id="header-titles">
+        <div id="header-title">NOTIFICATIONS</div>
+        <div id="header-sub">// LOADING //</div>
+    </div>
+    <div id="header-spacer"></div>
+</div>
+
+<div id="toolbar">
+    <button class="tb-btn" onclick="goBack()" title="Back to the page you were on"><i data-pi="arrow-left"></i> <span>BACK</span></button>
+    <button class="tb-btn active" id="f-all" onclick="setFilter('all')">ALL</button>
+    <button class="tb-btn" id="f-read" onclick="setFilter('read')">READ</button>
+    <button class="tb-btn" id="f-unread" onclick="setFilter('unread')">UNREAD</button>
+    <div class="dd" id="dd"></div>
+    <div id="tb-fill"></div>
+    <button class="tb-btn right" id="refresh" onclick="refreshNow()" title="Check for new notifications"><i data-pi="rotate-right"></i> <span>REFRESH</span></button>
+    <button class="tb-btn right" id="mark-all" onclick="markAll()"><i data-pi="check"></i> <span>MARK ALL READ</span></button>
+    <button class="tb-btn right" id="clear-read" onclick="clearRead()" title="Delete every notification you have already read"><i data-pi="trash"></i> <span>CLEAR READ</span></button>
+</div>
+
+<div id="content">
+    <div id="wrap"></div>
+</div>
+
+<script>
+// Where BACK goes: the page whose bell you pressed (remembered for this tab), else the page before this one, else Home.
+function goBack() {
+    var from = '';
+    try { from = sessionStorage.getItem('portal_notif_back') || ''; } catch (e) {}
+    if (from && from.indexOf('notifications.html') === -1 && /^[A-Za-z0-9_\-]+\.html(\?[^#]*)?$/.test(from)) { location.href = from; return; }
+    if (history.length > 1) { history.back(); return; }
+    location.href = 'home.html';
+}
+
+var _all = [], _filter = 'all', _types = { requests: true, replies: true, activity: true, calls: true, messages: true, assignments: true, files: true, groups: true, announcements: true, games: true, security: true, other: true }, _readOnly = false;
+
+// What each kind of notification looks like. Colours are the ones the admin pages already use.
+var KINDS = {
+    access_request:  { icon: 'shield', color: '#ffcc00', group: 'requests',  label: 'REQUESTS' },
+    access_response: { icon: 'check',  color: '#3fbf3f', group: 'replies',   label: 'REPLIES' },
+    admin_action:    { icon: 'key',    color: '#ff9900', group: 'activity',  label: 'ACCOUNT ACTIVITY' },
+    call:            { icon: 'phone',     color: '#3fa9ff', group: 'calls',       label: 'CALLS' },
+    call_accepted:   { icon: 'phone',     color: '#3fbf3f', group: 'calls',       label: 'CALLS' },
+    call_declined:   { icon: 'phone-off', color: '#ff3f3f', group: 'calls',       label: 'CALLS' },
+    call_missed:     { icon: 'phone-off', color: '#ff9900', group: 'calls',       label: 'CALLS' },
+    message:         { icon: 'message',   color: '#b266ff', group: 'messages',    label: 'MESSAGES' },
+    assignment:      { icon: 'clipboard', color: '#19d3c5', group: 'assignments', label: 'ASSIGNMENTS' },
+    assignment_change: { icon: 'clipboard', color: '#19d3c5', group: 'assignments', label: 'ASSIGNMENTS' },
+    assignment_return: { icon: 'clipboard', color: '#19d3c5', group: 'assignments', label: 'ASSIGNMENTS' },
+    file:            { icon: 'file',      color: '#8fa8ff', group: 'files',         label: 'FILES' },
+    announcement:    { icon: 'megaphone', color: '#f2f2f2', group: 'announcements', label: 'ANNOUNCEMENTS' },
+    game_invite:     { icon: 'gamepad',   color: '#9dff6b', group: 'games',         label: 'GAMES' },
+    security:        { icon: 'lock',  color: '#ff5a5a', group: 'security', label: 'SECURITY' },
+    group:           { icon: 'users', color: '#ff7ac8', group: 'groups',   label: 'GROUPS' },
+    info:            { icon: 'bell',   color: 'var(--portal-green)', group: 'other', label: 'OTHER' }
+};
+var GROUPS = ['requests', 'replies', 'activity', 'calls', 'messages', 'assignments', 'files', 'groups', 'announcements', 'games', 'security', 'other'];
+function groupOf(n) { return kindOf(n).group; }
+function groupMeta(g) { for (var k in KINDS) if (KINDS[k].group === g) return KINDS[k]; return KINDS.info; }
+function kindOf(n) { return KINDS[n.kind] || KINDS.info; }
+
+function ago(ms) {
+    var s = Math.max(0, Math.floor((Date.now() - Number(ms)) / 1000));
+    if (s < 60) return 'just now';
+    if (s < 3600) return Math.floor(s / 60) + ' min ago';
+    if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+    if (s < 7 * 86400) return Math.floor(s / 86400) + ' d ago';
+    return new Date(Number(ms)).toLocaleDateString();
+}
+function esc(t) { return (window.portalEscape ? portalEscape(String(t == null ? '' : t)) : String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; })); }
+function ico(name) { try { var s = PortalIcons.svg(name); if (s) return s; } catch (e) {} return ''; }
+
+function render() {
+    var wrap = document.getElementById('wrap');
+    var unread = _all.filter(function (n) { return !n.read; }).length;
+    document.getElementById('header-sub').textContent = unread ? '// ' + unread + ' UNREAD //' : '// ALL CAUGHT UP //';
+    document.getElementById('mark-all').style.display = (unread && !_readOnly) ? '' : 'none';
+    document.getElementById('clear-read').style.display = (!_readOnly && _all.some(function (n) { return n.read; })) ? '' : 'none';
+    // Status tab first (ALL / READ / UNREAD), then the type switches in the FILTER menu. Menu always lists all four types so the bar never changes.
+    var base = _filter === 'unread' ? _all.filter(function (n) { return !n.read; }) : _filter === 'read' ? _all.filter(function (n) { return n.read; }) : _all;
+    var onCount = GROUPS.filter(function (g) { return _types[g]; }).length;
+    var dd = document.getElementById('dd');
+    dd.className = 'dd ' + (_ddOpen ? 'open' : '');
+    dd.innerHTML = '<button class="dd-btn" onclick="toggleDd(event)">' + '<span class="dd-ico">' + ico('filter') + '</span>' + '<span>FILTER</span><span class="dd-count">' + onCount + '/' + GROUPS.length + '</span>' + '<span class="dd-arrow">' + ico('tri-down') + '</span>' + '</button>' +
+        '<div class="dd-menu" onclick="event.stopPropagation()">' + GROUPS.map(function (g) {
+            var m = groupMeta(g);
+            return '<label class="dd-row" style="--c:' + m.color + '">' + '<span class="ri">' + ico(m.icon) + '</span>' + '<span class="lbl">' + m.label + '</span><span class="chip-n">' + base.filter(function (n) { return groupOf(n) === g; }).length + '</span>' +
+                '<span class="toggle-switch"><input type="checkbox" ' + (_types[g] ? 'checked' : '') + ' onchange="setType(\'' + g + '\', this.checked)"><span class="toggle-slider"></span></span></label>';
+        }).join('') + '</div>';
+    var list = base.filter(function (n) { return _types[groupOf(n)]; });
+    var html = '';
+    if (_readOnly) html += '<div id="note">An administrator is viewing your account, so notifications can be read but not changed.</div>';
+    if (!list.length) {
+        html += '<div id="empty">' + ico('bell') + (_filter === 'unread' ? 'NOTHING UNREAD' : _filter === 'read' ? 'NOTHING READ YET' : !onCount ? 'NO TYPES SWITCHED ON' : onCount < GROUPS.length ? 'NOTHING OF THESE TYPES' : 'NO NOTIFICATIONS YET') + '</div>';
+        wrap.innerHTML = html; return;
+    }
+    html += list.map(function (n) {
+        var k = kindOf(n), d = n.data || {}, actions = '';
+        if (n.kind === 'access_request') {
+            if (d.status === 'allowed') actions = '<div class="nt-actions"><span class="nt-tag ok">ALLOWED</span></div>';
+            else if (d.status === 'denied') actions = '<div class="nt-actions"><span class="nt-tag no">DENIED</span></div>';
+            else actions = '<div class="nt-actions">' +
+                '<button class="nt-btn" ' + (_readOnly ? 'disabled' : '') + ' onclick="respond(' + Number(n.id) + ', true, this)">ALLOW</button>' +
+                '<button class="nt-btn deny" ' + (_readOnly ? 'disabled' : '') + ' onclick="respond(' + Number(n.id) + ', false, this)">DENY</button>' +
+                '<span class="nt-err" id="err-' + Number(n.id) + '"></span></div>';
+        }
+        if (d.url && /^[a-z0-9_]+\.html(\?invite=[A-Z0-9]+)?$/.test(String(d.url))) {
+            var open = '<button class="nt-btn" onclick="openLink(event, \'' + String(d.url) + '\')">' + ico('arrow-right') + ' OPEN</button>';
+            actions = actions ? actions.replace(/<\/div>$/, open + '</div>') : '<div class="nt-actions">' + open + '</div>';
+        }
+        return '<div class="nt ' + (n.read ? '' : 'unread') + '" style="--c:' + k.color + '" ' + (n.read || _readOnly ? '' : 'onclick="markOne(' + Number(n.id) + ')"') + '>' +
+            (_readOnly ? '' : '<button class="nt-del" title="Delete this notification" onclick="delOne(' + Number(n.id) + ', event)">' + ico('trash') + '</button>') +
+            '<div class="nt-ico">' + ico(k.icon) + '</div>' +
+            '<div class="nt-main"><div class="nt-top"><div class="nt-title">' + esc(n.title) + '</div><div class="nt-time">' + esc(ago(n.created_at)) + '</div></div>' +
+            (n.body ? '<div class="nt-body">' + esc(n.body) + '</div>' : '') + actions + '</div></div>';
+    }).join('');
+    wrap.innerHTML = html;
+}
+
+function setFilter(f) {
+    _filter = f;
+    document.getElementById('f-all').classList.toggle('active', f === 'all');
+    document.getElementById('f-unread').classList.toggle('active', f === 'unread');
+    document.getElementById('f-read').classList.toggle('active', f === 'read');
+    render();
+}
+
+var _ddOpen = false;
+function toggleDd(ev) { if (ev) ev.stopPropagation(); _ddOpen = !_ddOpen; render(); }
+function openLink(ev, url) { if (ev) ev.stopPropagation(); if (/^[a-z0-9_]+\.html(\?invite=[A-Z0-9]+)?$/.test(url)) location.href = url; }
+function setType(g, on) { _types[g] = !!on; render(); }
+document.addEventListener('click', function () { if (_ddOpen) { _ddOpen = false; render(); } });
+
+var _busy = false;
+async function refreshNow() {
+    var b = document.getElementById('refresh'); b.classList.add('spin');
+    await load();
+    setTimeout(function () { b.classList.remove('spin'); }, 400);
+}
+async function delOne(id, ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    var el = ev && ev.target && ev.target.closest ? ev.target.closest('.nt') : null;
+    if (el) el.classList.add('gone');
+    var r = await window.apiCall('notifications.delete', { id: id });
+    if (!r) { if (el) el.classList.remove('gone'); return; }
+    setTimeout(function () { _all = _all.filter(function (x) { return x.id !== id; }); render(); }, el ? 200 : 0);
+}
+async function clearRead() {
+    var n = _all.filter(function (x) { return x.read; }).length;
+    if (!n || !await portalConfirm('Delete ' + n + ' read notification' + (n === 1 ? '' : 's') + '?')) return;
+    var r = await window.apiCall('notifications.delete', { allRead: true });
+    if (r) { _all = _all.filter(function (x) { return !x.read; }); render(); }
+}
+
+async function load() {
+    var who = await window.apiCall('session.whoami', {});
+    _readOnly = !!(who && who.impersonating);
+    var r = await window.apiCall('notifications.list', {});
+    _all = (r && r.notifications) || [];
+    render();
+}
+
+async function markOne(id) {
+    var n = _all.find(function (x) { return x.id === id; });
+    if (!n || n.read) return;
+    n.read = true; render();
+    await window.apiCall('notifications.markRead', { id: id });
+}
+async function markAll() {
+    _all.forEach(function (n) { n.read = true; }); render();
+    await window.apiCall('notifications.markRead', { all: true });
+}
+async function respond(id, allow, btn) {
+    event && event.stopPropagation && event.stopPropagation();
+    var box = btn.parentNode; [].forEach.call(box.querySelectorAll('button'), function (b) { b.disabled = true; });
+    var r = await window.apiCall('notifications.respond', { id: id, allow: allow });
+    if (!r || !r.status) {
+        [].forEach.call(box.querySelectorAll('button'), function (b) { b.disabled = false; });
+        var e = document.getElementById('err-' + id);
+        if (e) e.textContent = (window.__SB_LAST_ERROR && window.__SB_LAST_ERROR.message) || 'Could not send your answer.';
+        return;
+    }
+    var n = _all.find(function (x) { return x.id === id; });
+    if (n) { n.read = true; n.data = Object.assign({}, n.data, { status: r.status }); }
+    render();
+}
+
+window.addEventListener('DOMContentLoaded', async function () {
+    var user = localStorage.getItem('loggedInUser');
+    if (!user) { window.location.href = 'index.html'; return; }
+    if (window.portalLocalStore) { try { await portalLocalStore.init(user.toLowerCase()); } catch (e) {} }
+    load();
+    setInterval(function () { if (!document.hidden) load(); }, 45000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
+});
+</script>
+</body>
+</html>

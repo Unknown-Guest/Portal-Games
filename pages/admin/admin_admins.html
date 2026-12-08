@@ -1,0 +1,145 @@
+<meta charset="utf-8">
+<script src="assets/js/core/portal_api.js"></script><script src="assets/js/core/portal_dialog.js"></script>
+<script>
+// Server-side access gate. The page's own localStorage checks decide only what
+// is DRAWN — they are attacker-controlled, so they cannot be the real check.
+// This asks the server what this account actually holds and replaces the page
+// if the answer is no, so a tampered _portal_access value shows an access-denied
+// screen rather than a working-looking admin panel whose buttons all 403.
+(function () {
+    if (typeof window.portalRequireArea === 'function') {
+        window.portalRequireArea('Admin');
+    }
+})();
+</script>
+<script src="assets/js/core/portal_escape.js"></script>
+<div class="section-header">
+    <h2>🔐 ADMINISTRATORS</h2>
+    <div style="display:flex;gap:8px;align-items:center;">
+        <button class="refresh-btn" id="adm-add-btn" style="display:none" onclick="admOpenAdd()">+ ADD ADMIN</button>
+        <button class="refresh-btn" onclick="loadAdminsList()">⟳ REFRESH</button>
+    </div>
+</div>
+<div id="admins-msg" style="font-size:11px;letter-spacing:1px;min-height:14px;margin:6px 2px 10px;"></div>
+<div id="admins-add" style="display:none;border:1px solid #333;padding:14px;margin-bottom:14px;background:#050505;"></div>
+<div id="admins-list"></div>
+
+<script>
+// School admins see their own school's admins. The school's MAIN ADMIN (the admin made with the purchase) is shown in gold, and is the
+// only one who can make or remove other admins. Portal admins see every admin grouped by school, and manage the Main Admin of each.
+window.refreshSection_admins = async function () { await loadAdminsList(); };
+
+const GOLD = '#ffcc00';
+const _esc = s => portalEscape(String(s == null ? '' : s));
+function _amsg(t, bad) { const m = document.getElementById('admins-msg'); if (m) { m.textContent = t || ''; m.style.color = bad ? '#ff3f3f' : 'var(--portal-green)'; } }
+const _daysLeft = t => Math.max(0, Math.ceil((t - Date.now()) / 86400000));
+const _fmtDate = t => new Date(t).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Australia/Brisbane' }).toUpperCase();
+function _badge(txt, col) { return '<span style="color:' + col + ';font-size:9px;letter-spacing:1.5px;border:1px solid ' + col + ';padding:2px 7px;margin-left:8px;">' + txt + '</span>'; }
+function _btn(label, col, fn) { return '<button onclick="' + fn + '" style="padding:6px 14px;background:transparent;color:' + col + ';border:1px solid ' + col + ';font-size:10px;letter-spacing:1px;cursor:pointer;">' + label + '</button>'; }
+function _card(a, info, mine) {
+    const main = a.username.toLowerCase() === String(info.main || '').toLowerCase();
+    const col = main ? GOLD : 'var(--portal-green)';
+    const iAmMain = mine && String(info.main || '').toLowerCase() === mine.toLowerCase();
+    let btns = '';
+    if (!window._portalSchoolAdmin) { if (main) btns = ''; }
+    else if (iAmMain && !main) btns = _btn('REMOVE ADMIN', '#ff3f3f', "admRevoke('" + _esc(a.username) + "')");
+    return '<div style="display:flex;align-items:center;gap:14px;border:1px solid ' + col + ';padding:12px 16px;margin-bottom:8px;background:#050505;' + (main ? 'box-shadow:0 0 10px rgba(255,204,0,0.2);' : '') + '">'
+        + '<div style="flex:1;min-width:0;"><div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;flex-wrap:wrap;"><span style="color:' + col + ';font-size:13px;letter-spacing:1px;">' + _esc(a.username) + '</span>'
+        + (main ? _badge('MAIN ADMIN', GOLD) : _badge('ADMIN', 'var(--portal-green)')) + '</div>'
+        + '<div style="font-size:10px;color:#666;letter-spacing:0.5px;">' + _esc(a.name || '—') + ' · Teacher</div></div>' + btns + '</div>';
+}
+
+async function loadAdminsList() {
+    const el = document.getElementById('admins-list'); if (!el) return;
+    _amsg(''); document.getElementById('admins-add').style.display = 'none';
+    el.innerHTML = '<div style="color:#333;font-size:10px;letter-spacing:1px;padding:10px;">Loading...</div>';
+    document.getElementById('adm-add-btn').style.display = 'none';
+    if (window._portalSchoolAdmin) return loadSchoolView(el);
+    try { await syncAdminsGroupMembership(); } catch (e) {}
+    const all = await getAccountsCached(true);
+    const admins = all.filter(a => Array.isArray(a.access) && a.access.includes('Admin') || a.is_superadmin);
+    if (!admins.length) { el.innerHTML = '<div style="color:#333;font-size:11px;letter-spacing:1px;padding:12px;">// NO ADMINS FOUND //</div>'; return; }
+    const portal = admins.filter(a => a.is_superadmin || !a.school || a.school === '__none__'), bySchool = {};
+    admins.filter(a => !portal.includes(a)).forEach(a => (bySchool[a.school] = bySchool[a.school] || []).push(a));
+    let h = '';
+    if (portal.length) h += '<div class="admin-group-h" style="font-size:10px;letter-spacing:3px;color:#888;margin:6px 0 10px;">PORTAL</div>' + portal.map(a => {
+        const sup = a.is_superadmin;
+        return '<div style="display:flex;align-items:center;gap:14px;border:1px solid ' + (sup ? GOLD : 'var(--portal-green)') + ';padding:12px 16px;margin-bottom:8px;background:#050505;"><div style="flex:1;"><span style="color:' + (sup ? GOLD : 'var(--portal-green)') + ';font-size:13px;letter-spacing:1px;">' + _esc(a.username) + '</span>'
+            + (sup ? _badge('SUPERADMIN', GOLD) : _badge('ADMIN', 'var(--portal-green)')) + '<div style="font-size:10px;color:#666;margin-top:3px;">' + _esc(a.name || '—') + '</div></div>'
+            + (!sup ? _btn('REMOVE ADMIN', '#ff3f3f', "admRevoke('" + _esc(a.username) + "')") : '') + '</div>';
+    }).join('');
+    const schools = Object.keys(bySchool).sort();
+    const infos = await Promise.all(schools.map(sc => _adminAction('school_info', { school: sc })));
+    schools.forEach((sc, i) => {
+        const info = infos[i] && infos[i].success ? infos[i] : { main: '', overdue: false, votes: 0, needed: 1, voters: [], err: (infos[i] && infos[i].error) || 'Could not load school info' };
+        const others = bySchool[sc].filter(a => a.username.toLowerCase() !== String(info.main || '').toLowerCase());
+        h += '<div style="margin:22px 0 10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;"><div style="font-size:10px;letter-spacing:3px;color:#888;">' + _esc(String(portalSchoolLabel(sc)).toUpperCase()) + '</div><div style="display:flex;gap:8px;flex-wrap:wrap;">'
+            + (info.unlimited ? '<span style="color:var(--portal-green);font-size:10px;letter-spacing:1px;align-self:center;">UNLIMITED</span>' : '')
+            + (info.overdue ? '<span style="color:#ff3f3f;font-size:10px;letter-spacing:1px;align-self:center;">ALL DATA DELETED ' + _fmtDate(info.deleteAt) + ' (' + _daysLeft(info.deleteAt) + ' DAYS)</span>' : '')
++ '</div></div>';
+        h += bySchool[sc].map(a => _card(a, info, '')).join('');
+        if (!info.main) {
+            h += '<div style="border:1px dashed ' + GOLD + ';padding:12px 16px;margin-bottom:8px;">' + (info.err ? '<div style="color:#ff3f3f;font-size:11px;margin-bottom:6px;">' + _esc(info.err) + '</div>' : '') + '<div style="font-size:11px;letter-spacing:1px;color:' + GOLD + ';margin-bottom:8px;">NO MAIN ADMIN SET. Choose the admin made with this school\'s purchase.</div><select id="setmain-' + _esc(sc) + '" style="background:#050505;border:1px solid ' + GOLD + ';color:' + GOLD + ';padding:7px;font-size:11px;margin-right:8px;">' + bySchool[sc].map(a => '<option value="' + _esc(a.username) + '">' + _esc(a.name || a.username) + '</option>').join('') + '</select>' + _btn('SET MAIN ADMIN', GOLD, "admSetMain('" + _esc(sc) + "')") + '</div>';
+        } else {
+            const can = (info.votes > 0 && info.votes * 2 > others.length);
+            h += '<div style="border:1px solid #333;padding:12px 16px;margin-bottom:8px;font-size:11px;letter-spacing:1px;color:#888;line-height:1.7;">'
+                + 'REMOVAL REQUESTS: ' + info.votes + ' of ' + others.length + ' other admin' + (others.length === 1 ? '' : 's') + (info.voters && info.voters.length ? ' (' + info.voters.map(_esc).join(', ') + ')' : '') + '. '
+                + (can ? '<span style="color:var(--portal-green)">The Main Admin can be replaced.</span> ' : 'The Main Admin cannot be removed until most of the school\'s other admins ask for it.  ')
+                + (can ? '<div style="margin-top:8px;"><select id="newmain-' + _esc(sc) + '" style="background:#050505;border:1px solid ' + GOLD + ';color:' + GOLD + ';padding:7px;font-size:11px;margin-right:8px;">' + others.map(a => '<option value="' + _esc(a.username) + '">' + _esc(a.name || a.username) + '</option>').join('') + '</select>' + _btn('REPLACE MAIN ADMIN', '#ff3f3f', "admReplace('" + _esc(sc) + "')") + '<span style="margin-left:8px;color:#666">You must choose the new Main Admin now.</span></div>' : '')
+                + '</div>';
+        }
+    });
+    el.innerHTML = h;
+}
+
+async function loadSchoolView(el) {
+    const me = (await getMe()) || {}, info = await _adminAction('school_info', {});
+    if (!info || !info.success) { el.innerHTML = '<div style="color:#ff3f3f;font-size:11px;padding:12px;">' + _esc((info && info.error) || 'Could not load.') + '</div>'; return; }
+    const iAmMain = String(info.main || '').toLowerCase() === String(me.username || '').toLowerCase();
+    window._portalIsMainAdmin = iAmMain;
+    document.getElementById('adm-add-btn').style.display = iAmMain ? '' : 'none';
+    const admins = info.admins.slice().sort((a, b) => (b.isMain - a.isMain) || a.name.localeCompare(b.name));
+    let h = admins.map(a => _card(a, info, me.username)).join('') || '<div style="color:#333;font-size:11px;padding:12px;">// NO ADMINS //</div>';
+    if (!info.main) h = '<div style="border:1px dashed #555;padding:12px 16px;margin-bottom:10px;font-size:11px;letter-spacing:1px;color:#888;">This school has no Main Admin set yet. Ask Portal to set one.</div>' + h;
+    else if (!iAmMain) {
+        h += '<div style="border:1px solid #333;padding:12px 16px;margin-top:14px;font-size:11px;letter-spacing:1px;color:#888;line-height:1.7;">The Main Admin cannot be removed by a school admin. If most of the school\'s other admins ask Portal, Portal can replace them.<br>REMOVAL REQUESTS: ' + info.votes + ' of ' + info.needed + ' needed<div style="margin-top:8px;">'
+            + _btn(info.iVoted ? 'WITHDRAW MY REQUEST' : 'REQUEST MAIN ADMIN REMOVAL', info.iVoted ? '#888' : '#ff3f3f', 'admVote()') + '</div></div>';
+    }
+    if (iAmMain) h += '<div style="border:1px solid #333;padding:12px 16px;margin-top:14px;font-size:11px;letter-spacing:1px;color:#888;line-height:1.7;">You are the Main Admin. Before you leave the school, choose who takes over. You cannot delete your account until you do.<div style="margin-top:8px;">'
+        + (admins.length > 1 ? '<select id="xfer-pick" style="background:#050505;border:1px solid ' + GOLD + ';color:' + GOLD + ';padding:7px;font-size:11px;margin-right:8px;">' + admins.filter(a => !a.isMain).map(a => '<option value="' + _esc(a.username) + '">' + _esc(a.name) + '</option>').join('') + '</select>' + _btn('TRANSFER MAIN ADMIN', GOLD, 'admTransfer()') : 'Make another teacher an admin first (ADD ADMIN), then you can transfer.') + '</div></div>';
+    h = (info.overdue ? '<div style="border:1px solid #ff3f3f;padding:12px 16px;margin-bottom:12px;font-size:11px;letter-spacing:1px;color:#ff3f3f;line-height:1.7;">PAYMENT OVERDUE. All of this school\'s data will be deleted on ' + _fmtDate(info.deleteAt) + ' (' + _daysLeft(info.deleteAt) + ' days). ' + (iAmMain ? 'Download your data now.<div style="margin-top:8px;">' + _btn('DOWNLOAD SCHOOL DATA', 'var(--portal-green)', "admExport('')") + '</div>' : '') + '</div>' : '') + h;
+    if (iAmMain && !info.overdue) h += '<div style="margin-top:14px;">' + _btn('DOWNLOAD SCHOOL DATA', 'var(--portal-green)', "admExport('')") + '</div>';
+    el.innerHTML = h; window._admInfo = info;
+}
+async function getMe() { try { return await dbGetMyAccount(); } catch (e) { return null; } }
+
+async function admAct(action, params, okMsg) {
+    const r = await _adminAction(action, params);
+    if (!r || !r.success) { const m = (r && r.error) || 'That did not work.'; _amsg(m, true); portalToast(m); return false; }
+    _accountsCache = null; _amsg(okMsg || 'Done.'); await loadAdminsList(); _amsg(okMsg || 'Done.'); return true;
+}
+async function admRevoke(u) { if (await portalConfirm('Remove Admin access from ' + u + '? They stay a teacher.')) admAct('revoke_admin', { username: u }, 'Admin access removed.'); }
+async function admTransfer() { const u = document.getElementById('xfer-pick').value; if (await portalConfirm('Make ' + u + ' the Main Admin? You become a normal admin.')) admAct('school_transfer_main', { newMain: u }, 'Main Admin transferred.'); }
+async function admExport(sc) {
+    _amsg('Preparing the download...');
+    const r = await _adminAction('school_export', sc ? { school: sc } : {});
+    if (!r || !r.success) { _amsg((r && r.error) || 'Could not export.', true); return; }
+    const blob = new Blob([JSON.stringify(r.export, null, 2)], { type: 'application/json' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'school-data-' + String(r.export.school).replace(/[^A-Za-z0-9]+/g, '-') + '-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); _amsg('Downloaded.');
+}
+function admVote() { admAct('school_vote_remove_main', {}, 'Saved.'); }
+function admSetMain(sc) { admAct('school_set_main', { school: sc, username: document.getElementById('setmain-' + sc).value }, 'Main Admin set.'); }
+async function admReplace(sc) { const u = document.getElementById('newmain-' + sc).value; if (await portalConfirm('Make ' + u + ' the new Main Admin? The current Main Admin becomes a normal admin.')) admAct('school_remove_main', { school: sc, newMain: u }, 'Main Admin replaced.'); }
+async function admOpenAdd() {
+    const box = document.getElementById('admins-add'), all = await getAccountsCached(true);
+    const t = all.filter(a => a.role === 'teacher' && !(a.access || []).includes('Admin') && !a.is_superadmin);
+    const lab = a => _esc((a.name || a.username) + (!window._portalSchoolAdmin && a.school && a.school !== '__none__' ? ' (' + portalSchoolLabel(a.school) + ')' : ''));
+    box.style.display = 'block';
+    box.innerHTML = '<div style="font-size:11px;letter-spacing:1px;color:#888;margin-bottom:8px;">MAKE A TEACHER AN ADMIN. They stay a teacher and can use the Admin page for their school.</div>'
+        + (t.length ? '<select id="adm-pick" style="background:#050505;border:1px solid var(--portal-green);color:var(--portal-green);padding:8px;font-size:12px;min-width:240px;margin-right:8px;"><option value="">Choose a teacher...</option>' + t.map(a => '<option value="' + _esc(a.username) + '">' + lab(a) + '</option>').join('') + '</select>' + _btn('MAKE ADMIN', 'var(--portal-green)', 'admGrant()') : '<div style="color:#555;font-size:11px;">No teachers to promote.</div>');
+}
+async function admGrant() { const u = document.getElementById('adm-pick').value; if (!u) { portalToast('Choose a teacher first.'); return; } if (!await portalConfirm('Make ' + u + ' an ADMIN? Admins can manage the whole school.')) return; admAct('grant_admin', { username: u }, 'Admin added.'); }
+
+window.refreshSection_admins();
+</script>

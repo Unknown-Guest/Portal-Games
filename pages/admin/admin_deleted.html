@@ -1,0 +1,75 @@
+<meta charset="utf-8">
+<script src="assets/js/core/portal_api.js"></script><script src="assets/js/core/portal_dialog.js"></script>
+<script>
+// Server-side access gate. The page's own localStorage checks decide only what
+// is DRAWN — they are attacker-controlled, so they cannot be the real check.
+// This asks the server what this account actually holds and replaces the page
+// if the answer is no, so a tampered _portal_access value shows an access-denied
+// screen rather than a working-looking admin panel whose buttons all 403.
+(function () {
+    if (typeof window.portalRequireArea === 'function') {
+        window.portalRequireArea('Admin');
+    }
+})();
+</script>
+<script src="assets/js/core/portal_escape.js"></script>
+<div class="section-header">
+    <h2>⏳ PENDING DELETED ACCOUNTS</h2>
+    <div style="display:flex;gap:8px;align-items:center;">
+        <input class="section-search" id="deleted-search" placeholder="Search deleted..." oninput="p2eY1gOHaf()"/>
+        <button class="refresh-btn" onclick="p2eY1gOHaf()">⟳ REFRESH</button>
+    </div>
+</div>
+<div id="deleted-list"></div>
+
+<script>
+window.refreshSection_deleted = async function () { await p2eY1gOHaf(); };
+
+async function p2eY1gOHaf() {
+    const q = (document.getElementById('deleted-search').value || '').toLowerCase();
+    const listEl = document.getElementById('deleted-list');
+    if (!listEl) return;
+    listEl.innerHTML = '<div class="empty-msg">// LOADING... //</div>';
+    let deletedList = await dbGetDeletedAccounts();
+    if (q) deletedList = deletedList.filter(e => (e.username || '').toLowerCase().includes(q) || (e.name || '').toLowerCase().includes(q));
+    if (deletedList.length === 0) {
+        listEl.innerHTML = '<div class="empty-msg">// NO DELETED ACCOUNTS' + (q ? ' MATCHING SEARCH' : '') + ' //</div>'; return;
+    }
+    listEl.innerHTML = '';
+    deletedList.forEach(entry => {
+        const div = document.createElement('div');
+        div.className = 'deleted-item';
+        const when = entry.deleted_at ? new Date(entry.deleted_at).toLocaleDateString() : '—';
+        div.innerHTML = `
+            <div>
+                <div><b>Username:</b> ${portalEscape(entry.username)}</div>
+                ${entry.name ? `<div><b>Name:</b> ${portalEscape(entry.name)}</div>` : ''}
+                ${entry.email ? `<div><b>Email:</b> ${portalEscape(entry.email)}</div>` : ''}
+                <div style="font-size:10px;color:#888;margin-top:4px;">Deleted · ${when}</div>
+            </div>
+            <div class="account-controls">
+                <button class="admin-btn allow" onclick="OsNLjVHWGa('${entry.username}')">↩ RECOVER</button>
+                <button class="admin-btn iFfcgMXAdx-btn" onclick="uEgw9YooJe('${entry.username}')">✕ PURGE</button>
+            </div>`;
+        listEl.appendChild(div);
+    });
+}
+
+async function OsNLjVHWGa(username) {
+    const resp = await _adminAction('restore_account', { username });
+    if (!resp.success) { portalToast(resp.error || 'Could not restore account.'); return; }
+    await ensureSystemGroups(username);
+    _accountsCache = null;
+    p2eY1gOHaf();
+}
+
+async function uEgw9YooJe(username) {
+    if (!await portalConfirm('Permanently remove this deleted account record?')) return;
+    const r = await _adminAction('purge_account', { username });
+    if (!r || !r.success) { portalToast((r && r.error) || 'Could not purge the account.'); return; }
+    _accountsCache = null;
+    p2eY1gOHaf();
+}
+
+window.refreshSection_deleted();
+</script>

@@ -1,0 +1,172 @@
+<meta charset="utf-8">
+<script src="assets/js/core/portal_api.js"></script><script src="assets/js/core/portal_dialog.js"></script>
+<script>
+// Server-side access gate. The page's own localStorage checks decide only what
+// is DRAWN — they are attacker-controlled, so they cannot be the real check.
+// This asks the server what this account actually holds and replaces the page
+// if the answer is no, so a tampered _portal_access value shows an access-denied
+// screen rather than a working-looking admin panel whose buttons all 403.
+(function () {
+    if (typeof window.portalRequireArea === 'function') {
+        window.portalRequireArea('Admin');
+    }
+})();
+</script>
+<script src="assets/js/core/portal_escape.js"></script>
+<div class="section-header">
+    <h2><i data-pi="clipboard"></i> LOGIN HISTORY</h2>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <input class="section-search" id="login-history-search" autocomplete="off" placeholder="Filter by username..." oninput="lhDebounce()"/>
+        <select id="login-history-filter" class="lh-sel" onchange="loadLoginHistory()">
+            <option value="">All events</option>
+            <option value="ok">Signed in</option>
+            <option value="fail">Failed</option>
+            <option value="lock">Lockouts / blocked</option>
+            <option value="reset">Resets</option>
+        </select>
+        <select id="login-history-period" class="lh-sel" onchange="loadLoginHistory()">
+            <option value="1">Last 24 hours</option>
+            <option value="7" selected>Last 7 days</option>
+            <option value="30">Last 30 days</option>
+            <option value="0">All time</option>
+        </select>
+        <select id="login-history-limit" class="lh-sel" onchange="loadLoginHistory()">
+            <option value="200">200 rows</option>
+            <option value="500">500 rows</option>
+            <option value="1000">1000 rows</option>
+            <option value="2000">2000 rows</option>
+        </select>
+        <button class="refresh-btn" onclick="loadLoginHistory()">&#10227; REFRESH</button>
+        <button class="refresh-btn" onclick="lhExport()">EXPORT CSV</button>
+        <select id="login-history-clear" class="lh-sel" style="color:#ff3f3f;border-color:#ff3f3f;display:none;" onchange="clearLoginHistory(this)">
+            <option value="">CLEAR...</option>
+            <option value="30">Older than 30 days</option>
+            <option value="90">Older than 90 days</option>
+            <option value="user">Only the user in the filter box</option>
+            <option value="all">Everything</option>
+        </select>
+    </div>
+</div>
+<style>
+.lh-sel{padding:5px 10px;background:var(--portal-bg,#000);border:1px solid #2a5a2a;color:var(--portal-green);font-size:11px;outline:none;cursor:pointer;}
+.lh-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0;}
+.lh-tile{border:1px solid #1d3a1d;padding:10px 12px;background:rgba(0,0,0,.4);}
+.lh-tile b{display:block;font-size:18px;letter-spacing:1px;margin-top:2px;overflow-wrap:anywhere;}
+.lh-tile span{font-size:9px;letter-spacing:2px;color:#666;}
+.lh-row td{padding:5px 10px;border-bottom:1px solid #111;}
+.lh-row:hover td{background:rgba(63,191,63,.05);}
+.lh-pill{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;padding:2px 8px;border:1px solid;font-size:10px;letter-spacing:1px;}
+.lh-user{cursor:pointer;color:var(--portal-green);} .lh-user:hover{text-decoration:underline;}
+</style>
+<div id="login-history-summary"></div>
+<div id="login-history-list"></div>
+
+<script>
+window.refreshSection_login_history = async function () { await loadLoginHistory(); };
+
+// Real event names recorded by the sign-in endpoints, grouped so they can be coloured and filtered together.
+const LH_GROUPS = {
+    ok:    { events: ['LOGIN', 'SUCCESS'],                         color: '#3fbf3f', icon: 'check',      label: 'SIGNED IN' },
+    fail:  { events: ['LOGIN_FAILED', 'FAIL', 'MFA_FAIL', 'SQ_FAIL'], color: '#ff3f3f', icon: 'x',          label: 'FAILED' },
+    lock:  { events: ['LOCKOUT', 'LOGIN_BLOCKED'],                 color: '#ff9900', icon: 'lock',       label: 'LOCKED / BLOCKED' },
+    reset: { events: ['RESET_CODE', 'PASSWORD_RESET'],             color: '#ffcc00', icon: 'key',        label: 'RESET' }
+};
+const LH_NAMES = { LOGIN: 'Signed in', SUCCESS: 'Signed in', LOGIN_FAILED: 'Wrong details', FAIL: 'Wrong details', MFA_FAIL: 'MFA failed', SQ_FAIL: 'Security answer failed', LOCKOUT: 'Locked out', LOGIN_BLOCKED: 'Blocked', RESET_CODE: 'Reset code used', PASSWORD_RESET: 'Password reset' };
+function lhGroupOf(ev) { for (const k in LH_GROUPS) if (LH_GROUPS[k].events.indexOf(ev) >= 0) return k; return ''; }
+let _lhRows = [], _lhTimer = null;
+function lhDebounce() { clearTimeout(_lhTimer); _lhTimer = setTimeout(loadLoginHistory, 300); }
+
+function lhParse(detail) {
+    const d = String(detail || ''); const m = /IP:\s*([0-9a-fA-F:.]+)/.exec(d);
+    return { ip: m ? m[1] : '', text: d.replace(/IP:\s*[0-9a-fA-F:.]+\s*/, '').replace(/^[\s,;|-]+/, '') };
+}
+function lhAgo(ms) {
+    const s = Math.max(0, (Date.now() - ms) / 1000);
+    if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago';
+    if (s < 86400) return Math.floor(s / 3600) + ' h ago'; return Math.floor(s / 86400) + ' d ago';
+}
+
+async function loadLoginHistory() {
+    const listEl = document.getElementById('login-history-list'); if (!listEl) return;
+    const q = (document.getElementById('login-history-search').value || '').trim();
+    const grp = document.getElementById('login-history-filter').value;
+    const days = Number(document.getElementById('login-history-period').value);
+    const limit = Number(document.getElementById('login-history-limit').value) || 200;
+    const clr = document.getElementById('login-history-clear'); if (clr) clr.style.display = window._portalSchoolAdmin ? 'none' : '';
+    listEl.innerHTML = '<div class="empty-msg">// LOADING... //</div>';
+    const params = { limit };
+    if (/^[A-Za-z0-9_.-]{1,40}$/.test(q)) params.username = q;
+    if (days) params.since = Date.now() - days * 86400000;
+    if (grp) params.events = LH_GROUPS[grp].events;
+    const res = await apiCall('loginHistory.list', params);
+    if (!res) { listEl.innerHTML = '<div class="empty-msg" style="color:#ff3f3f;">// COULD NOT LOAD LOGIN HISTORY //</div>'; return; }
+    let rows = res.history || [];
+    // Partial usernames (not valid as a full username filter) are matched here instead.
+    if (q && !params.username) rows = rows.filter(r => String(r.username || '').toLowerCase().includes(q.toLowerCase()));
+    _lhRows = rows;
+    lhSummary(rows);
+    if (!rows.length) { listEl.innerHTML = '<div class="empty-msg">// NO LOGIN HISTORY' + (q || grp ? ' MATCHING THE FILTERS' : '') + ' //</div>'; return; }
+    listEl.innerHTML = '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:11px;font-family:monospace;">' +
+        '<tr style="border-bottom:1px solid #222;color:#555;letter-spacing:1px;"><th style="text-align:left;padding:6px 10px;">TIME</th><th style="text-align:left;padding:6px 10px;">USERNAME</th><th style="text-align:left;padding:6px 10px;">EVENT</th><th style="text-align:left;padding:6px 10px;">IP</th><th style="text-align:left;padding:6px 10px;">DETAIL</th></tr>' +
+        rows.map(r => {
+            const g = lhGroupOf(r.event), col = g ? LH_GROUPS[g].color : '#888';
+            const ico = g && window.PortalIcons ? PortalIcons.svg(LH_GROUPS[g].icon) : '';
+            const t = new Date(Number(r.timestamp)), d = lhParse(r.detail);
+            const full = t.toLocaleString('en-AU', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            return '<tr class="lh-row"><td style="color:#888;white-space:nowrap;" title="' + portalEscape(full) + '">' + portalEscape(t.toLocaleDateString('en-AU', { day: '2-digit', month: 'short' }) + ' ' + t.toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' })) + ' <span style="color:#555;">&middot; ' + lhAgo(Number(r.timestamp)) + '</span></td>' +
+                '<td><span class="lh-user" onclick="lhPickUser(this.dataset.u)" data-u="' + portalEscape(r.username) + '">' + portalEscape(r.username) + '</span></td>' +
+                '<td><span class="lh-pill" style="color:' + col + ';border-color:' + col + '55;background:' + col + '14;">' + ico + portalEscape(LH_NAMES[r.event] || r.event) + '</span></td>' +
+                '<td style="color:#999;">' + portalEscape(d.ip) + '</td><td style="color:#777;">' + portalEscape(d.text) + '</td></tr>';
+        }).join('') + '</table></div>' +
+        '<div style="font-size:10px;color:#555;margin-top:8px;letter-spacing:1px;">SHOWING ' + rows.length + ' ENTRIES' + (rows.length >= limit ? ' (LIMIT REACHED - RAISE THE ROW COUNT FOR MORE)' : '') + '</div>';
+    if (window.PortalIcons && PortalIcons.hydrate) try { PortalIcons.hydrate(listEl); } catch (e) {}
+}
+
+function lhSummary(rows) {
+    const c = { ok: 0, fail: 0, lock: 0, reset: 0 }, users = new Set(), bad = {};
+    rows.forEach(r => { const g = lhGroupOf(r.event); if (g) c[g]++; users.add(String(r.username || '').toLowerCase()); if (g === 'fail' || g === 'lock') bad[r.username] = (bad[r.username] || 0) + 1; });
+    const top = Object.keys(bad).sort((a, b) => bad[b] - bad[a])[0];
+    const tile = (label, val, col) => '<div class="lh-tile"><span>' + label + '</span><b style="color:' + col + ';">' + val + '</b></div>';
+    document.getElementById('login-history-summary').innerHTML = '<div class="lh-tiles">' +
+        tile('SIGNED IN', c.ok, LH_GROUPS.ok.color) + tile('FAILED', c.fail, LH_GROUPS.fail.color) + tile('LOCKED / BLOCKED', c.lock, LH_GROUPS.lock.color) +
+        tile('RESETS', c.reset, LH_GROUPS.reset.color) + tile('DIFFERENT USERS', users.size, 'var(--portal-green)') +
+        (top ? tile('MOST FAILURES', portalEscape(top) + ' (' + bad[top] + ')', '#ff9900').replace('font-size:20px', 'font-size:20px') : '') + '</div>';
+}
+
+function lhPickUser(u) { document.getElementById('login-history-search').value = u; loadLoginHistory(); }
+
+function lhExport() {
+    if (!_lhRows.length) { portalToast('Nothing to export. Load some history first.'); return; }
+    const esc = x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"';
+    const lines = [['Time', 'Username', 'Event', 'IP', 'Detail'].map(esc).join(',')].concat(_lhRows.map(r => { const d = lhParse(r.detail); return [new Date(Number(r.timestamp)).toISOString(), r.username, r.event, d.ip, d.text].map(esc).join(','); }));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+    a.download = 'login-history-' + new Date().toISOString().slice(0, 10) + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+}
+
+async function clearLoginHistory(sel) {
+    const mode = sel.value; sel.value = ''; if (!mode) return;
+    let params, msg;
+    if (mode === 'all') { params = { all: true }; msg = 'Clear ALL login history? This cannot be undone.'; }
+    else if (mode === 'user') {
+        const u = (document.getElementById('login-history-search').value || '').trim();
+        if (!/^[A-Za-z0-9_.-]{1,40}$/.test(u)) { portalToast('Type the full username into the filter box first.'); return; }
+        params = { username: u }; msg = 'Clear all login history for ' + u + '? This cannot be undone.';
+    } else { params = { olderThanDays: Number(mode) }; msg = 'Clear login history older than ' + mode + ' days? This cannot be undone.'; }
+    if (!await portalConfirm(msg, { danger: true, ok: 'CLEAR' })) return;
+    const res = await apiCall('loginHistory.clear', params);
+    if (!res || !res.cleared) { portalToast((window.__SB_LAST_ERROR && window.__SB_LAST_ERROR.message) || 'Could not clear the login history.'); return; }
+    await loadLoginHistory();
+}
+
+// Called from the students section's per-account LOGIN HISTORY button: jumps here and pre-fills the search.
+window.viewUserHistory = async function (username) {
+    await switchSection('login_history', null);
+    document.querySelectorAll('.sidebar-tab').forEach((b) => {
+        if (b.textContent.includes('LOGIN HISTORY')) b.classList.add('active'); else b.classList.remove('active');
+    });
+    document.getElementById('login-history-search').value = username;
+    await loadLoginHistory();
+};
+
+window.refreshSection_login_history();
+</script>

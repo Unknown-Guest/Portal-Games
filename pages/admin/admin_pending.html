@@ -1,0 +1,76 @@
+<meta charset="utf-8">
+<script src="assets/js/core/portal_api.js"></script><script src="assets/js/core/portal_dialog.js"></script>
+<script>
+// Server-side access gate. The page's own localStorage checks decide only what
+// is DRAWN — they are attacker-controlled, so they cannot be the real check.
+// This asks the server what this account actually holds and replaces the page
+// if the answer is no, so a tampered _portal_access value shows an access-denied
+// screen rather than a working-looking admin panel whose buttons all 403.
+(function () {
+    if (typeof window.portalRequireArea === 'function') {
+        window.portalRequireArea('Admin');
+    }
+})();
+</script>
+<script src="assets/js/core/portal_escape.js"></script>
+<div class="section-header">
+    <h2>PENDING ACCOUNT REQUESTS</h2>
+    <div style="display:flex;gap:8px;align-items:center;">
+        <button class="refresh-btn" onclick="YDzfOvz1dO()">⟳ REFRESH</button>
+    </div>
+</div>
+<div id="request-list"></div>
+
+<script>
+window.refreshSection_pending = async function () { await YDzfOvz1dO(); };
+
+async function YDzfOvz1dO() {
+    const list = document.getElementById('request-list');
+    if (!list) return;
+    const pending = await dbGetPending();
+    list.innerHTML = '';
+    if (pending.length === 0) { list.innerHTML = '<div class="empty-msg">// NO PENDING REQUESTS //</div>'; return; }
+    pending.forEach(entry => {
+        const div = document.createElement('div');
+        div.className = 'request-item';
+        div.innerHTML = `
+            <div>
+                <div><b>Name:</b> ${portalEscape(entry.name)}</div>
+                <div><b>Username:</b> ${portalEscape(entry.username)}</div>
+                <div><b>Email:</b> ${portalEscape(entry.email || '—')}</div>
+                <div><b>Role:</b> ${entry.role === 'teacher' ? '🏫 TEACHER' : `📚 STUDENT – Year ${entry.initial_grade || '?'}`}</div>
+                <div><b>School:</b> ${portalEscape(portalSchoolLabel(entry.school))}</div>
+            </div>
+            <div>
+                <button class="admin-btn allow" onclick="PCqpIqK3yn('${entry.id}')">▶ ALLOW</button>
+                <button class="admin-btn iFfcgMXAdx-btn" onclick="iFfcgMXAdx('${entry.id}')">✕ DENY</button>
+            </div>`;
+        list.appendChild(div);
+    });
+}
+
+async function PCqpIqK3yn(pendingId) {
+    const pending = await dbGetPending();
+    const u = pending.find(p => String(p.id) === String(pendingId));
+    if (!u) return;
+    const resp = await _adminAction('approve_pending', { pendingId });
+    if (!resp.success) { portalToast(resp.error || 'Could not approve this request.'); return; }
+    await ensureSystemGroups(u.username);
+    _accountsCache = null;
+    YDzfOvz1dO();
+}
+
+async function iFfcgMXAdx(pendingId) {
+    await dbRemovePending(pendingId);
+    YDzfOvz1dO();
+}
+
+// No longer auto-polls every 5 seconds — that re-fetched the pending list
+// continuously even while the admin was looking at a different section
+// entirely. Use the ⟳ REFRESH button above, or revisit this tab, to update.
+// (If an old poll timer is somehow still running from before this change,
+// clear it so it doesn't keep firing in the background.)
+if (window._portalPendingPollTimer) { clearInterval(window._portalPendingPollTimer); window._portalPendingPollTimer = null; }
+
+window.refreshSection_pending();
+</script>
