@@ -22,8 +22,8 @@ test('finds games from every launcher', () => {
   const { games, failed } = finders.scan(env);
   assert.deepEqual(failed, []);
   const by = Object.fromEntries(games.map((g) => [g.id, g]));
-  for (const id of ['steam:10', 'steam:20', 'steam:30', 'epic:Quartz', 'gog:77', 'ubisoft:5', 'ea:{ea-game}', 'battlenet:Blizzard Game', 'rockstar:{rs}', 'riot:sample.live', 'amazon:amzn1.abc', 'xbox:Studio.Sky_abc', 'minecraft:java', 'minecraft:bedrock']) assert.ok(by[id], id);
-  assert.equal(games.length, 14, games.map((g) => g.id).join());
+  for (const id of ['steam:10', 'steam:20', 'steam:30', 'epic:Quartz', 'gog:77', 'ubisoft:5', 'ea:{ea-game}', 'battlenet:Blizzard Game', 'rockstar:{rs}', 'riot:sample.live', 'amazon:amzn1.abc', 'xbox:Studio.Sky_abc', 'xbox:Microsoft.4297127D64EC6_abc']) assert.ok(by[id], id);
+  assert.equal(games.length, 13, games.map((g) => g.id).join());
   assert.equal(by['steam:10'].launch.url, 'steam://rungameid/10');
   assert.match(by['epic:Quartz'].launch.url, /^com\.epicgames\.launcher:\/\/apps\/ns%3Aitem1%3AQuartz\?action=launch&silent=true$/);
   assert.match(by['gog:77'].launch.exe, /Old Keep\.exe$/);
@@ -177,4 +177,26 @@ test('gets the proper name when Steam wrote a stand-in', () => {
   // A damaged cache falls back instead of failing.
   put(path.join(env.steamDir, 'appcache', 'appinfo.vdf'), appinfo(true, [[100, 'Cache Name']]).subarray(0, 30));
   assert.equal(names()['steam:100'], 'CacheFolder');
+});
+
+test('Minecraft is only the launcher, which counts time from both editions', () => {
+  const env = fake(temp());
+  const lib = new Library(temp());
+  const old = (id, ms, extra) => ({ id, source: id.split(':')[0], name: id, added: 5, ms, collections: [], ...extra });
+  const id = 'xbox:Microsoft.4297127D64EC6_abc';
+  lib.data.games = { [id]: old(id, 60), 'minecraft:java': old('minecraft:java', 1000, { favourite: true }), 'minecraft:bedrock': old('minecraft:bedrock', 500, { lastPlayed: 9 }) };
+  lib.data.days = { '2026-01-01': { 'minecraft:java': 1000, 'minecraft:bedrock': 500 } };
+  lib.merge(finders.scan(env));
+  const mine = Object.values(lib.data.games).filter((g) => /minecraft/i.test(g.name));
+  assert.deepEqual(mine.map((g) => [g.id, g.name]), [[id, 'Minecraft Launcher']]);
+  assert.equal(mine[0].ms, 1560);
+  assert.equal(mine[0].lastPlayed, 9);
+  assert.ok(mine[0].favourite);
+  assert.deepEqual(lib.data.days['2026-01-01'], { [id]: 1500 });
+  const match = matcher([mine[0]]);
+  assert.equal(match.of('C:\\x\\Minecraft.Windows.exe'), id);
+  assert.equal(match.java, id);
+  // Without the Store launcher there is still only one entry.
+  env.system.startApps = env.system.startApps.filter((a) => a.name !== 'Minecraft Launcher');
+  assert.deepEqual(finders.scan(env).games.filter((g) => g.java).map((g) => g.id), ['minecraft:launcher']);
 });

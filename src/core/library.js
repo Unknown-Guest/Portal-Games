@@ -43,11 +43,32 @@ class Library {
       const old = this.data.games[found.id];
       this.data.games[found.id] = { added: this.now(), ms: 0, collections: [], ...old, ...found, installed: true };
     }
+    const launcher = games.find((g) => g.java);
+    if (launcher) this.fold(launcher.id, /^minecraft:(java|bedrock|launcher)$/);
     for (const g of Object.values(this.data.games)) {
       if (g.source !== 'manual' && !seen.has(g.id) && !failed.includes(g.source)) g.installed = false;
       if (g.source === 'manual') g.installed = fs.existsSync(g.launch.exe);
     }
     this.save();
+  }
+
+  // Moves what was recorded under entries that are now one into that one.
+  fold(into, old) {
+    const to = this.data.games[into];
+    for (const id of Object.keys(this.data.games).filter((k) => k !== into && old.test(k))) {
+      const from = this.data.games[id];
+      to.ms = (to.ms || 0) + (from.ms || 0);
+      to.lastPlayed = Math.max(to.lastPlayed || 0, from.lastPlayed || 0);
+      to.added = Math.min(to.added, from.added || to.added);
+      to.favourite = !!(to.favourite || from.favourite);
+      to.collections = [...new Set([...(to.collections || []), ...(from.collections || [])])];
+      to.picture ||= from.picture;
+      for (const day of Object.values(this.data.days)) {
+        if (day[id]) day[into] = (day[into] || 0) + day[id];
+        delete day[id];
+      }
+      delete this.data.games[id];
+    }
   }
 
   steamHours(hours) {

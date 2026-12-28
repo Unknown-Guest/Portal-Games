@@ -188,7 +188,7 @@ function xbox({ system, drives = [] }) {
     const config = read(path.join(a.location, 'MicrosoftGame.config'));
     if (!config) continue;   // only packages built as games carry this file
     const entry = (system.startApps || []).find((s) => s.id.startsWith(`${a.family}!`));
-    if (!entry) continue;
+    if (!entry || /^minecraft launcher$/i.test(entry.name)) continue;   // the launcher is listed below
     const dirs = [path.resolve(a.location)];
     // Games on another drive are also reachable through the XboxGames folder they were installed to.
     for (const d of drives) {
@@ -201,19 +201,22 @@ function xbox({ system, drives = [] }) {
   return [...found.values()];
 }
 
-// --- Minecraft, both editions ---
+// --- Minecraft ---
+// One entry for the launcher. Time counts while either edition is running, not the launcher itself.
 function minecraft({ system, appData }) {
-  const out = [];
   const apps = system.startApps || [];
   const launcher = apps.find((a) => /^minecraft launcher$/i.test(a.name));
   const classic = (system.installed || []).find((p) => /^minecraft launcher$/i.test(p.name || ''));
   const exe = classic?.location ? path.join(classic.location, 'MinecraftLauncher.exe') : '';
-  const javaLaunch = launcher ? storeApp(launcher.id) : exists(exe) ? { exe } : null;
-  const played = appData && exists(path.join(appData, '.minecraft', 'versions'));
-  if (javaLaunch || played) out.push(game('minecraft', 'java', 'Minecraft Java Edition', { java: true, launch: javaLaunch }));
+  const opens = launcher ? storeApp(launcher.id) : exists(exe) ? { exe } : null;
   const bedrock = apps.find((a) => /^Microsoft\.MinecraftUWP_[^!]+!/i.test(a.id));
-  if (bedrock) out.push(game('minecraft', 'bedrock', 'Minecraft Bedrock Edition', { names: ['minecraft.windows.exe'], launch: storeApp(bedrock.id) }));
-  return out;
+  const played = appData && exists(path.join(appData, '.minecraft', 'versions'));
+  if (!opens && !bedrock && !played) return [];
+  // The Store version of the launcher stays the Xbox entry it has always been.
+  const [source, key] = launcher ? ['xbox', launcher.id.split('!')[0]] : ['minecraft', 'launcher'];
+  return [game(source, key, opens ? 'Minecraft Launcher' : 'Minecraft', {
+    java: true, names: ['minecraft.windows.exe'], launch: opens || (bedrock ? storeApp(bedrock.id) : null),
+  })];
 }
 
 const SOURCES = { steam, epic, gog, ubisoft, ea, battlenet, xbox, rockstar, riot, amazon, minecraft };
