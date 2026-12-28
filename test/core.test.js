@@ -139,3 +139,42 @@ test('Epic covers come only from Epic, once, and only when allowed', async () =>
   assert.ok(art.file(games[0]));
   assert.throws(() => art.choose(games[0], 'x.png'), /launcher/);
 });
+
+// A small app cache in Steam's binary layout, in the version with and without a table of key names.
+function appinfo(table, apps) {
+  const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };
+  const text = (s) => Buffer.from(`${s}\0`);
+  const keys = ['appinfo', 'appid', 'common', 'name'];
+  const key = (k) => (table ? u32(keys.indexOf(k)) : text(k));
+  const map = (k, ...items) => Buffer.concat([Buffer.from([0]), key(k), ...items, Buffer.from([8])]);
+  const records = Buffer.concat([...apps.map(([id, name]) => {
+    const kv = Buffer.concat([map('appinfo', Buffer.from([2]), key('appid'), u32(id), map('common', Buffer.from([1]), key('name'), text(name))), Buffer.from([8])]);
+    return Buffer.concat([u32(id), u32(60 + kv.length), Buffer.alloc(60), kv]);
+  }), u32(0)]);
+  const head = [u32(table ? 0x07564429 : 0x07564428), u32(1)];
+  if (!table) return Buffer.concat([...head, records]);
+  const at = Buffer.alloc(8);
+  at.writeBigUInt64LE(BigInt(16 + records.length));
+  return Buffer.concat([...head, at, records, u32(keys.length), ...keys.map(text)]);
+}
+
+test('gets the proper name when Steam wrote a stand-in', () => {
+  const env = fake(temp());
+  const apps = path.join(env.steamDir, 'steamapps');
+  const manifest = (id, name, folder) => put(path.join(apps, `appmanifest_${id}.acf`), `"AppState" { "appid" "${id}" ${name === null ? '' : `"name" "${name}"`} "installdir" "${folder}" "StateFlags" "4" }`);
+  manifest(100, 'appid_100', 'CacheFolder');
+  manifest(200, 'appid_200', 'ListedFolder');
+  manifest(300, null, 'Folder Name');
+  env.system.installed.push({ key: 'Steam App 200', name: 'Listed Name' });
+  const names = () => Object.fromEntries(finders.steam(env).map((g) => [g.id, g.name]));
+  for (const table of [false, true]) {
+    put(path.join(env.steamDir, 'appcache', 'appinfo.vdf'), appinfo(table, [[5, 'Other'], [100, 'Cache Name']]));
+    const found = names();
+    assert.equal(found['steam:100'], 'Cache Name');
+    assert.equal(found['steam:200'], 'Listed Name');
+    assert.equal(found['steam:300'], 'Folder Name');
+  }
+  // A damaged cache falls back instead of failing.
+  put(path.join(env.steamDir, 'appcache', 'appinfo.vdf'), appinfo(true, [[100, 'Cache Name']]).subarray(0, 30));
+  assert.equal(names()['steam:100'], 'CacheFolder');
+});

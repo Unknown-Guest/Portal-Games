@@ -2,6 +2,7 @@
 // and no launcher or game file is ever changed.
 const path = require('path');
 const { vdf } = require('./vdf');
+const { appNames } = require('./appinfo');
 const { read, list, json, exists, mainExe } = require('./files');
 
 const game = (source, key, name, extra) => ({ id: `${source}:${key}`, source, name: String(name).trim(), dirs: [], exes: [], ...extra });
@@ -10,7 +11,22 @@ const game = (source, key, name, extra) => ({ id: `${source}:${key}`, source, na
 const STEAM_TOOLS = /^(228980|1070560|1391110|1628350|1493710|2180100|961940|1887720|2805730)$/;
 const TOOL_NAMES = /^(proton|steam linux runtime|steamworks common)/i;
 
-function steam({ steamDir }) {
+// Steam sometimes writes a stand-in such as "appid_123" where a game's name belongs, when it
+// rebuilds that game's file before it has downloaded the game's details.
+const noName = (name) => !String(name || '').trim() || /^(appid[_ ]?\d+|valvetestapp\d+)$/i.test(String(name).trim());
+
+// The proper name, from the best place that has one: the file itself, Steam's cache of game
+// details, the entry Steam adds to Windows' installed programs, then the game's folder.
+function steamNames(found, steamDir, system) {
+  const missing = found.filter((a) => noName(a.name));
+  const cached = missing.length ? appNames(path.join(steamDir, 'appcache', 'appinfo.vdf'), missing.map((a) => a.appid)) : {};
+  for (const a of missing) {
+    const listed = system?.installed?.find((p) => p.key === `Steam App ${a.appid}`)?.name;
+    a.name = [cached[a.appid], listed, a.installdir].find((n) => !noName(n)) || `Steam game ${a.appid}`;
+  }
+}
+
+function steam({ steamDir, system }) {
   if (!steamDir || !exists(path.join(steamDir, 'steamapps'))) return [];
   const libraries = new Set([path.resolve(steamDir)]);
   const folders = vdf(read(path.join(steamDir, 'steamapps', 'libraryfolders.vdf')) || '').libraryfolders || {};
@@ -18,20 +34,26 @@ function steam({ steamDir }) {
     const p = typeof f === 'string' ? (/[\\/]/.test(f) ? f : '') : f.path;
     if (p) libraries.add(path.resolve(p));
   }
-  const found = new Map();
+  const manifests = [];
   for (const lib of libraries) {
     const apps = path.join(lib, 'steamapps');
     for (const e of list(apps)) {
       if (!/^appmanifest_\d+\.acf$/i.test(e.name)) continue;
       const a = vdf(read(path.join(apps, e.name)) || '').appstate;
-      if (!a || !/^\d+$/.test(a.appid || '') || !a.name || !a.installdir) continue;
-      if (STEAM_TOOLS.test(a.appid) || TOOL_NAMES.test(a.name)) continue;
+      if (!a || !/^\d+$/.test(a.appid || '') || !a.installdir) continue;
+      if (STEAM_TOOLS.test(a.appid)) continue;
       // Bit 4 means fully installed; a game still downloading is left out.
       if (a.stateflags && !(Number(a.stateflags) & 4)) continue;
-      found.set(a.appid, game('steam', a.appid, a.name, {
-        dirs: [path.join(apps, 'common', a.installdir)], launch: { url: `steam://rungameid/${a.appid}` },
-      }));
+      manifests.push({ appid: a.appid, name: a.name, installdir: a.installdir, apps });
     }
+  }
+  steamNames(manifests, steamDir, system);
+  const found = new Map();
+  for (const a of manifests) {
+    if (TOOL_NAMES.test(a.name)) continue;
+    found.set(a.appid, game('steam', a.appid, a.name, {
+      dirs: [path.join(a.apps, 'common', a.installdir)], launch: { url: `steam://rungameid/${a.appid}` },
+    }));
   }
   return [...found.values()];
 }
