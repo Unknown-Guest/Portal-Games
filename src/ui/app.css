@@ -10,7 +10,7 @@ body.framed::before{content:"PORTAL GAMES";position:fixed;top:0;left:0;right:0;h
 #nav button:hover:not(.on){background:var(--tint);color:var(--white);border-color:rgba(255,255,255,.35);box-shadow:none}
 #nav button.on{box-shadow:0 0 14px rgba(255,255,255,.7)}
 #sub{margin-top:auto;font-size:10px;letter-spacing:3px;color:var(--soft);text-align:center;text-transform:uppercase;min-height:12px}
-#main{flex:1;min-width:0;overflow:auto;padding:22px max(20px,calc((100% - 1000px)/2)) 28px;display:flex;flex-direction:column;gap:16px}
+#main{flex:1;min-width:0;overflow:auto;padding:22px 24px 28px;display:flex;flex-direction:column;gap:16px}
 #main>*{flex-shrink:0}
 .banner{display:flex;align-items:center;gap:12px;padding:10px 14px;border:2px solid var(--red);box-shadow:0 0 14px rgba(255,63,63,.6);font-size:13px}
 .item{display:flex;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px;min-height:48px}
@@ -52,7 +52,7 @@ body.float button{-webkit-app-region:no-drag;margin-left:auto;min-height:30px;wi
 .tools input{flex:1;min-width:160px}
 .tools .switch{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--soft)}
 .tools button{min-height:44px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px}
 button.tile{position:relative;display:flex;flex-direction:column;gap:0;padding:0;align-items:stretch;justify-content:flex-start;border-color:rgba(255,255,255,.3);box-shadow:none;min-width:0;text-align:left}
 button.tile:hover:not(:disabled),button.tile:focus-visible{background:#000;color:var(--white);border-color:var(--white);box-shadow:0 0 16px rgba(255,255,255,.7)}
 .art{position:relative;aspect-ratio:2/3;width:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#141414,#000);overflow:hidden}
@@ -73,7 +73,7 @@ button.line .art b{font-size:9px;padding:1px}
 button.line .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 button.line small{font-size:9px;color:#999;width:92px;text-align:right;flex-shrink:0}
 h2 .count{color:#777}
-.recent{display:grid;grid-auto-flow:column;grid-auto-columns:110px;gap:12px;overflow-x:auto;padding:4px}
+.recent{display:grid;grid-auto-flow:column;grid-auto-columns:130px;gap:12px;overflow-x:auto;padding:4px}
 .detail{width:600px;flex-direction:row;gap:20px}
 .detail>.art{width:200px;flex-shrink:0;align-self:flex-start;border:1px solid rgba(255,255,255,.3)}
 .detail .side{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
@@ -88,3 +88,14 @@ h2 .count{color:#777}
 #results>*{flex-shrink:0}
 button.line .art b{display:none}
 @media (max-width:760px){#rail{width:66px;padding:14px 8px}.brand,#sub{display:none}#nav button{justify-content:center}#nav button span{display:none}}
+/* every game has its own play button under it */
+.game{display:flex;min-width:0}
+.tiles .game,.recent .game{flex-direction:column;gap:6px}
+.game>.tile{flex:1}
+.game>button.play{min-height:36px;min-width:0;padding:6px}
+.rows .game{align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+.rows .game>.line{flex:1;border-bottom:0}
+.rows .game>button.play{width:150px;flex-shrink:0}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+@media (max-width:1000px){.pair{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.rows .game>button.play{width:44px;font-size:0}button.line small{display:none}}

@@ -34,15 +34,24 @@ function art(g) {
   return box;
 }
 
+// Starts the game straight from the library, without opening its details.
+function playButton(g) {
+  const b = button(g.playing ? 'Playing' : g.installed ? 'Play' : 'Uninstalled', () => act('play', g.id), 'play', 'play');
+  b.disabled = !g.canPlay || g.playing;
+  b.setAttribute('aria-label', `${b.textContent} ${g.name}`);
+  return b;
+}
+const withPlay = (g, main) => el('div', { className: 'game' }, main, playButton(g));
+
 function tile(g) {
-  return el('button', { type: 'button', className: `tile${g.playing ? ' playing' : ''}${g.installed ? '' : ' gone'}`, title: g.name, onclick: () => details(g.id) },
+  return withPlay(g, el('button', { type: 'button', className: `tile${g.playing ? ' playing' : ''}${g.installed ? '' : ' gone'}`, title: g.name, onclick: () => details(g.id) },
     g.playing ? el('span', { className: 'tag' }, 'PLAYING') : null, g.favourite ? icon('star') : null, art(g),
-    el('span', { className: 'meta' }, el('strong', {}, g.name), el('small', {}, `${time(g.ms)} \u00b7 ${LAUNCHERS[g.source].toUpperCase()}`)));
+    el('span', { className: 'meta' }, el('strong', {}, g.name), el('small', {}, `${time(g.ms)} \u00b7 ${LAUNCHERS[g.source].toUpperCase()}`))));
 }
 function line(g) {
-  return el('button', { type: 'button', className: `line${g.installed ? '' : ' gone'}`, onclick: () => details(g.id) },
+  return withPlay(g, el('button', { type: 'button', className: `line${g.installed ? '' : ' gone'}`, onclick: () => details(g.id) },
     art(g), el('span', { className: 'name' }, g.name), g.playing ? el('small', {}, 'PLAYING') : null,
-    el('small', {}, LAUNCHERS[g.source]), el('small', {}, time(g.ms)), el('small', {}, when(g.lastPlayed)));
+    el('small', {}, LAUNCHERS[g.source]), el('small', {}, time(g.ms)), el('small', {}, when(g.lastPlayed))));
 }
 const shelf = (games) => (state.settings.view === 'list' ? el('div', { className: 'rows' }, games.map(line)) : el('div', { className: 'tiles' }, games.map(tile)));
 const heading = (text, count) => el('h2', {}, text, el('span', { className: 'count' }, String(count)));
@@ -162,9 +171,10 @@ async function statsPage() {
     rows.length ? rows.map((r) => el('div', { className: 'item' }, el('span', { className: 'grow' }, r.name), el('b', {}, time(r.ms)))) : el('div', { className: 'empty' }, 'Nothing yet'));
   return [
     el('div', { className: 'numbers' }, number('All time', s.total), number('Today', s.today), number('Last 7 days', s.week)),
-    el('div', { className: 'card' }, el('h2', {}, 'Days'), chart(s.days)),
-    el('div', { className: 'card' }, el('h2', {}, 'Weeks'), chart(s.weeks)),
-    top('Last 7 days', s.topWeek), top('All time', s.topAll),
+    el('div', { className: 'pair' },
+      el('div', { className: 'card' }, el('h2', {}, 'Days'), chart(s.days)),
+      el('div', { className: 'card' }, el('h2', {}, 'Weeks'), chart(s.weeks)),
+      top('Last 7 days', s.topWeek), top('All time', s.topAll)),
   ];
 }
 
@@ -172,7 +182,7 @@ async function statsPage() {
 async function settingsPage() {
   const info = await call('info'), s = state.settings;
   const row = (label, control) => el('div', { className: 'item' }, el('span', {}, label), control);
-  return [
+  return [el('div', { className: 'pair' },
     el('div', { className: 'card settings' }, el('h2', {}, 'Settings'),
       row('Start with Windows', toggle(info.startup, (on) => act('startup', on), 'Start with Windows')),
       row('Keep in tray when closed', toggle(s.closeToTray, (on) => act('settings', { closeToTray: on }), 'Keep in tray when closed')),
@@ -181,8 +191,7 @@ async function settingsPage() {
       row(`${state.games.filter((g) => g.installed).length} installed`, button(state.scanning ? 'Looking' : 'Rescan', () => act('scan'), '', 'refresh'))),
     el('div', { className: 'card settings' }, el('h2', {}, 'Updates'),
       row(`Version ${info.version}`, el('span', { className: 'value' }, info.status)),
-      el('div', { className: 'row' }, button('Check', async () => { await act('checkUpdates'); draw(); }), info.ready ? button('Restart and update', () => act('install'), 'primary') : null)),
-  ];
+      el('div', { className: 'row' }, button('Check', async () => { await act('checkUpdates'); draw(); }), info.ready ? button('Restart and update', () => act('install'), 'primary') : null)))];
 }
 
 let drawing = 0;

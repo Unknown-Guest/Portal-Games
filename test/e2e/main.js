@@ -42,6 +42,9 @@ module.exports = async ({ app, win, library, api }) => {
     await until('playtime', () => library.playing.has(game) && library.get(game).ms > 0, 40000);
     await until('playing tag', () => run('!!document.querySelector(".tile.playing")'));
     await shot('01-library');
+    assert.ok(await run('[...document.querySelectorAll(".game")].every((g) => g.querySelector("button.play"))'), 'a game has no play button');
+    // The library uses the width of the window.
+    assert.ok(await run('document.querySelector("#main").clientWidth - document.querySelector(".tools").offsetWidth < 90'), 'space is wasted');
     if (child) { child.kill(); await until('game closed', () => !library.playing.has(game), 30000); }
 
     await click('.tools .toggle-switch input');
@@ -82,6 +85,11 @@ module.exports = async ({ app, win, library, api }) => {
     await click('#nav button[title="Settings"]');
     await until('settings', () => run('!!document.querySelector(".settings")'));
     await shot('08-settings');
+    await click('#nav button[title="Library"]');
+    win.setSize(1920, 1050);
+    await shot('10-wide');
+    await click('#nav button[title="Stats"]');
+    await shot('11-wide-stats');
     await click('#nav button[title="Library"]');
     win.setSize(560, 720);
     await shot('09-narrow');
