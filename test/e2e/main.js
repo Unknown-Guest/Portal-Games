@@ -1,0 +1,96 @@
+// Drives the real app over made-up launchers and saves a picture of each screen.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const assert = require('assert');
+const { spawn } = require('child_process');
+
+const out = path.resolve(process.env.SHOTS || 'shots');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (what, fn, ms = 20000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) if (await fn()) return;
+  throw new Error(`Timed out waiting for ${what}`);
+};
+
+module.exports = async ({ app, win, library, api }) => {
+  const run = (js) => win.webContents.executeJavaScript(js);
+  const shot = async (name) => { await sleep(700); fs.writeFileSync(path.join(out, `${name}.png`), (await win.webContents.capturePage()).toPNG()); };
+  const click = (selector) => run(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  const press = (text) => run(`[...document.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(text)}).click()`);
+  const errors = [];
+  // A game without a cover is expected to answer "not found".
+  win.webContents.on('console-message', (e) => { if (e.level === 'error' && !/Failed to load resource/.test(e.message)) errors.push(e.message); });
+  try {
+    fs.mkdirSync(out, { recursive: true });
+    win.show();
+    await until('library', () => run('document.querySelectorAll(".tiles .tile").length > 10'));
+    await until('covers', () => run('[...document.querySelectorAll(".tile img")].some((i) => i.naturalWidth > 0)'));
+
+    // A made-up game is started outside the app and must be noticed.
+    let game, child;
+    if (process.platform === 'win32') {
+      const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'portal-real-')));   // the long name, as Windows reports it
+      const exe = path.join(dir, 'Real Game.exe');
+      fs.copyFileSync(path.join(process.env.SystemRoot, 'System32', 'PING.EXE'), exe);
+      game = library.addManual(exe, 'Real Game');
+      child = spawn(exe, ['-n', '600', '127.0.0.1'], { stdio: 'ignore' });
+      const { commandLines, system } = require('../../src/core/system');
+      assert.match((await commandLines([process.pid]))[process.pid], /electron/i, 'command lines cannot be read');
+      const found = await system();
+      assert.ok(found && found.installed.length > 0, 'Windows lookup failed');
+    } else game = 'steam:10';
+    await until('playtime', () => library.playing.has(game) && library.get(game).ms > 0, 40000);
+    await until('playing tag', () => run('!!document.querySelector(".tile.playing")'));
+    await shot('01-library');
+    if (child) { child.kill(); await until('game closed', () => !library.playing.has(game), 30000); }
+
+    await click('.tools .toggle-switch input');
+    await until('groups', () => run('[...document.querySelectorAll("#results h2")].some((h) => h.textContent.startsWith("Steam"))'));
+    await shot('02-launchers');
+    await run('document.querySelector("#main").scrollTop = 99999');
+    await shot('03-launchers-end');
+    await run('document.querySelector("#main").scrollTop = 0');
+    await click('.tools .toggle-switch input');
+    await api.settings({ view: 'list' });
+    await until('list', () => run('!!document.querySelector("button.line")'));
+    await shot('04-list');
+    await api.settings({ view: 'grid' });
+
+    api.favourite('steam:20', true);
+    api.collect('steam:20', 'Co-op', true);
+    await until('grid', () => run('!!document.querySelector(".tiles .ic-star")'));
+    await run('[...document.querySelectorAll(".tiles .tile")].find((t) => t.title === "Hollow Signal").click()');
+    await shot('05-game');
+    await press('Close');
+    const added = library.addManual(path.join(os.tmpdir(), 'My Game.exe'), 'My Game');
+    const target = library.get(added);
+    fs.writeFileSync(target.launch.exe, 'x');
+    library.save();
+    await api.scan();
+    await until('added game', () => run('[...document.querySelectorAll(".tile")].some((t) => t.title === "My Game")'));
+    await run('[...document.querySelectorAll(".tiles .tile")].find((t) => t.title === "My Game").click()');
+    await shot('06-added-game');
+    await press('Close');
+
+    await run('{ const s = document.querySelector("#search"); s.value = "neon"; s.dispatchEvent(new Event("input")) }');
+    await until('search', () => run('document.querySelectorAll("#results .tile").length === 1'));
+    await run('{ const s = document.querySelector("#search"); s.value = ""; s.dispatchEvent(new Event("input")) }');
+
+    await click('#nav button[title="Stats"]');
+    await until('stats', () => run('!!document.querySelector(".chart")'));
+    await shot('07-stats');
+    await click('#nav button[title="Settings"]');
+    await until('settings', () => run('!!document.querySelector(".settings")'));
+    await shot('08-settings');
+    await click('#nav button[title="Library"]');
+    win.setSize(560, 720);
+    await shot('09-narrow');
+    assert.deepStrictEqual(errors, []);
+    console.log('app check passed');
+    app.exit(0);
+  } catch (err) {
+    console.error(err, errors);
+    await shot('failed').catch(() => {});
+    app.exit(1);
+  }
+};
