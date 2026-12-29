@@ -113,17 +113,18 @@ class Library {
     return due;
   }
 
-  addProgram(id, kind, exe) {
+  addProgram(id, kind, exe, name = '') {
     const g = this.get(id);
     if (!['open', 'close'].includes(kind)) throw new Error('Unknown');
     // A shortcut can only be opened: what it starts cannot be told apart well enough to close it.
-    if (!(kind === 'open' ? /\.(exe|lnk)$/i : /\.exe$/i).test(exe)) throw new Error('Choose a program (.exe)');
+    if (!(kind === 'open' ? /\.(exe|lnk)$|^shell:AppsFolder\\/i : /\.exe$/i).test(exe)) throw new Error('Choose a program (.exe)');
     if (kind === 'close' && !mayClose(exe)) throw new Error('That program cannot be closed');
     g.programs ||= {};
     const same = (p) => p.toLowerCase() === exe.toLowerCase();
     // One program cannot be both opened and closed.
     for (const k of ['open', 'close']) g.programs[k] = (g.programs[k] || []).filter((p) => !same(p));
     g.programs[kind].push(exe);
+    if (name) (this.data.programNames ||= {})[exe] = clean(name, 80);
     this.save();
   }
 
@@ -145,7 +146,7 @@ class Library {
     const back = (n) => day(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n, 12));
     const on = (n) => this.data.days[back(n)]?.[id] || 0;
     return {
-      longest: g.longest || 0, size: g.size || 0, programs: { open: g.programs?.open || [], close: g.programs?.close || [] },
+      longest: g.longest || 0, size: g.size || 0, programs: { open: g.programs?.open || [], close: g.programs?.close || [] }, names: this.data.programNames || {},
       days: Array.from({ length: 14 }, (_, i) => 13 - i).map((n) => ({ label: back(n).slice(8), ms: on(n) })),
       weeks: Array.from({ length: 8 }, (_, i) => 7 - i).map((w) => ({ label: back(w * 7 + 6).slice(5).split('-').reverse().join('/'), ms: Array.from({ length: 7 }, (_, d) => on(w * 7 + d)).reduce((a, b) => a + b, 0) })),
     };

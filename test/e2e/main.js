@@ -89,6 +89,22 @@ module.exports = async ({ app, win, library, api, fakeUpdates }) => {
     await run('[...document.querySelectorAll(".tiles .tile")].find((t) => t.title === "Neon Drift").click()');
     await until('game page', () => run('document.querySelectorAll("#main .chart").length === 2 && document.querySelector("#main").textContent.includes("Music Player")'));
     await shot('12-game-page');
+    // Programs are picked from a list that can be searched.
+    await press('Add program');
+    await until('program list', () => run('document.querySelectorAll("button.app").length >= 5'));
+    assert.ok(!(await run('[...document.querySelectorAll("button.app")].some((b) => /uninstall/i.test(b.title))')), 'uninstallers are listed');
+    await shot('15-programs');
+    await run('{ const s = document.querySelector("#app-search"); s.value = "obs"; s.dispatchEvent(new Event("input")) }');
+    assert.equal(await run('[...document.querySelectorAll("button.app")].filter((b) => !b.hidden).length'), 1);
+    await run('[...document.querySelectorAll("button.app")].find((b) => !b.hidden).click()');
+    await until('program added', () => library.game('steam:10').programs.open.some((p) => /OBS Studio/.test(p)));
+    await press('Done');
+    if (process.platform === 'win32') {
+      // Windows' own Start menu can really be read.
+      const { shortcuts, choices } = require('../../src/core/programs');
+      const links = shortcuts([path.join(process.env.ProgramData, 'Microsoft', 'Windows', 'Start Menu', 'Programs')], (f) => require('electron').shell.readShortcutLink(f));
+      assert.ok(choices('open', { links }).length > 0, 'no programs found in the Start menu');
+    }
     await press('Back');
     await click('.tools button[title="Pick for me"]');
     await until('pick', () => run('!!document.querySelector(".pick .title")'));

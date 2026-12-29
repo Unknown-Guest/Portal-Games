@@ -25,6 +25,8 @@ const env = fake(path.join(root, 'fake'));
 [10, 20].forEach((id, i) => put(path.join(env.steamDir, 'appcache', 'librarycache', String(id), 'library_600x900.jpg'), png(300, 450, i)));
 // Only Windows can be asked what is running; elsewhere the answer is made up too.
 if (process.platform !== 'win32') env.processes = [{ pid: 5, path: path.join(env.steamDir, 'steamapps', 'common', 'Neon Drift', 'game.exe') }];
+// Start menu shortcuts for the program list.
+env.shortcuts = ['Discord', 'Music Player', 'OBS Studio', 'Uninstall Thing', 'Web Browser', 'Voice Chat'].map((name) => ({ name, lnk: `${name}.lnk`, target: put(path.join(root, 'apps', `${name}.exe`)), args: '' }));
 const file = path.join(root, 'fake.json');
 fs.writeFileSync(file, JSON.stringify(env));
 fs.writeFileSync(path.join(root, 'picture.png'), png(300, 450, 2));

@@ -10,6 +10,7 @@ const { running } = require('./core/running');
 const { covers } = require('./core/covers');
 const { updater } = require('./core/updater');
 const { actions, folderSize, current } = require('./core/actions');
+const programs = require('./core/programs');
 
 const { app, BrowserWindow, ipcMain, Menu, Tray, dialog, shell, protocol, net, globalShortcut, Notification } = electron;
 const hidden = process.argv.includes('--hidden');
@@ -101,6 +102,7 @@ async function start() {
   const react = actions({
     list,
     open: async (program) => {
+      if (program.startsWith('shell:AppsFolder\\')) return run(path.join(process.env.SystemRoot || 'C:\\Windows', 'explorer.exe'), [program]);
       const file = current(program);
       if (file) await (/\.lnk$/i.test(file) ? shell.openPath(file) : run(file));
     },
@@ -164,6 +166,15 @@ async function start() {
 
   const sizes = new Map();
   const choose = async () => (await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Programs', extensions: ['exe', 'lnk'] }] })).filePaths[0];
+  // What was last offered; the window picks from it by number and never sends a path of its own.
+  let offered = [];
+  const startMenus = () => [process.env.ProgramData, app.getPath('appData')].filter(Boolean).map((d) => path.join(d, 'Microsoft', 'Windows', 'Start Menu', 'Programs'));
+  const icons = new Map();
+  const iconFor = async (file) => {
+    if (!file) return '';
+    if (!icons.has(file)) icons.set(file, app.getFileIcon(file).then((i) => (i.isEmpty() ? '' : i.toDataURL())).catch(() => ''));
+    return icons.get(file);
+  };
   const api = {
     state: () => ({ ...library.view(), update: updates.get(), scanning: !!scanning, version, titlebar: process.platform === 'win32' }),
     stats: () => library.stats(),
@@ -180,6 +191,16 @@ async function start() {
       return { ...info, folder: !!folder && fs.existsSync(folder) };
     },
     openFolder: async (id) => { if (await shell.openPath(library.folder(id))) throw new Error('Could not open the folder'); },
+    programs: async (kind) => {
+      const links = test?.shortcuts || programs.shortcuts(startMenus(), (f) => shell.readShortcutLink(f));
+      offered = programs.choices(kind === 'close' ? 'close' : 'open', { links, startApps: env.system?.startApps || [], running: list() });
+      return Promise.all(offered.map(async (c, n) => ({ n, name: c.name, running: c.running, icon: await iconFor(c.icon) })));
+    },
+    chooseProgram: (id, kind, n) => {
+      const c = offered[n];
+      if (!c) throw new Error('Unknown');
+      library.addProgram(id, kind, c.value, c.name);
+    },
     addProgram: async (id, kind) => {
       let file = await choose();
       if (!file) return;

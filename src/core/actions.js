@@ -3,7 +3,8 @@ const path = require('path');
 
 // Some apps move to a new "app-1.2.3" folder with every update; those still count as the same program.
 const VERSION = /\\app-\d+(\.\d+)+\\/;
-const norm = (p) => String(p || '').replace(/\//g, '\\').toLowerCase().replace(VERSION, '\\app\\');
+const STORE_VERSION = /(\\windowsapps\\[^\\_]+)_[^\\]*(__[a-z0-9]+\\)/;
+const norm = (p) => String(p || '').replace(/\//g, '\\').toLowerCase().replace(VERSION, '\\app\\').replace(STORE_VERSION, '$1$2');
 
 // Where a chosen program is now, if an update has moved it.
 function current(exe) {

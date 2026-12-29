@@ -9,6 +9,7 @@ const { Library, total } = require('../src/core/library');
 const { running, matcher } = require('../src/core/running');
 const { covers, steamCover } = require('../src/core/covers');
 const { actions, folderSize, mayClose } = require('../src/core/actions');
+const { choices } = require('../src/core/programs');
 const { fake, put } = require('./fake');
 
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'portal-games-'));
@@ -253,4 +254,31 @@ test('knows install sizes and measures a folder', async () => {
   put(path.join(dir, 'a', 'b.bin'), '12345');
   put(path.join(dir, 'c.bin'), '123');
   assert.equal(await folderSize(dir), 8);
+});
+
+test('lists programs to open or close', () => {
+  const root = temp();
+  const exe = (...p) => put(path.join(root, ...p));
+  const updater = exe('Discord', 'Update.exe'), chat = exe('Discord', 'app-1.0.9', 'Chat.exe');
+  exe('Discord', 'app-1.0.2', 'Chat.exe');
+  const links = [
+    { name: 'Discord', lnk: 'd.lnk', target: updater, args: '--processStart Chat.exe' },
+    { name: 'Editor', lnk: 'e.lnk', target: exe('e', 'editor.exe'), args: '' },
+    { name: 'Uninstall Editor', lnk: 'u.lnk', target: exe('e', 'unins000.exe'), args: '' },
+    { name: 'Notes', lnk: 'n.lnk', target: exe('n', 'notes.txt'), args: '' },
+  ];
+  const startApps = [{ name: 'Store Music', id: 'Maker.Music_abcdefgh12345!App' }, { name: 'Editor', id: 'C:\\e\\editor.exe' }];
+  const running = [{ pid: 1, path: 'C:\\Tools\\recorder.exe' }, { pid: 2, path: 'C:\\Windows\\explorer.exe' }, { pid: 3, path: 'D:\\Steam\\steam.exe' }];
+  const open = choices('open', { links, startApps, running });
+  assert.deepEqual(open.map((c) => c.name), ['Discord', 'Editor', 'Store Music']);
+  assert.equal(open[0].value, 'd.lnk');
+  assert.equal(open[2].value, 'shell:AppsFolder\\Maker.Music_abcdefgh12345!App');
+  const close = choices('close', { links, startApps, running });
+  assert.deepEqual(close.map((c) => c.name), ['recorder', 'Discord', 'Editor']);
+  assert.equal(close[1].value, chat);
+  const lib = new Library(temp());
+  const id = lib.addManual('C:\\G\\g.exe', 'G');
+  lib.addProgram(id, 'open', open[2].value, 'Store Music');
+  assert.equal(lib.game(id).names[open[2].value], 'Store Music');
+  assert.throws(() => lib.addProgram(id, 'close', open[2].value));
 });

@@ -139,12 +139,37 @@ function details(id) {
 }
 const leave = () => { open = null; draw(); };
 
-function programList(id, kind, label, programs) {
-  const name = (p) => p.split(/[\\/]/).pop().replace(/\.(exe|lnk)$/i, '');
+function programList(id, kind, label, programs, names) {
+  const name = (p) => names[p] || p.split(/[\\/]/).pop().replace(/\.(exe|lnk)$/i, '');
   return el('div', { className: 'card' }, el('h2', {}, label),
     programs.map((p) => el('div', { className: 'item', title: p }, el('span', { className: 'grow' }, name(p)),
       button('', async () => { await act('removeProgram', id, kind, p); draw(); }, 'icon', 'close'))),
-    button('Add program', async () => { await act('addProgram', id, kind); draw(); }, '', 'plus'));
+    button('Add program', () => chooser(id, kind, label), '', 'plus'));
+}
+
+// Every app on the PC, to click instead of hunting through folders.
+async function chooser(id, kind, label) {
+  const rows = el('div', { className: 'apps' }, el('div', { className: 'empty' }, 'Loading'));
+  const box = el('input', { type: 'search', placeholder: 'SEARCH', id: 'app-search', oninput: () => filter() });
+  const filter = () => { const q = box.value.trim().toLowerCase(); for (const r of rows.children) if (r.dataset.name) r.hidden = !r.dataset.name.includes(q); };
+  const panel = el('div', { className: 'box chooser' }, el('h2', {}, label), box, rows,
+    el('div', { className: 'row' }, button('Browse', async () => { await act('addProgram', id, kind); closeModal(); draw(); }, '', 'folder'), button('Done', () => { closeModal(); draw(); }, 'primary')));
+  modal(panel);
+  box.focus();
+  const found = (await act('programs', kind)) || [];
+  if (!panel.isConnected) return;
+  rows.replaceChildren(...found.map((p) => {
+    const row = el('button', { type: 'button', className: 'app', title: p.name, onclick: async () => {
+      await act('chooseProgram', id, kind, p.n);
+      row.classList.add('on');
+      row.querySelector('small').textContent = 'ADDED';
+      draw();
+    } }, p.icon ? el('img', { src: p.icon, alt: '' }) : el('span', { className: 'blank' }), el('span', { className: 'grow' }, p.name), el('small', {}, p.running ? 'RUNNING' : ''));
+    row.dataset.name = p.name.toLowerCase();
+    return row;
+  }));
+  if (!found.length) rows.append(el('div', { className: 'empty' }, 'No programs'));
+  filter();
 }
 
 async function gamePage() {
@@ -179,8 +204,8 @@ async function gamePage() {
     el('div', { className: 'pair' },
       el('div', { className: 'card' }, el('h2', {}, 'Days'), chart(info.days)),
       el('div', { className: 'card' }, el('h2', {}, 'Weeks'), chart(info.weeks)),
-      programList(id, 'open', 'Open with game', info.programs.open),
-      programList(id, 'close', 'Close while playing', info.programs.close)),
+      programList(id, 'open', 'Open with game', info.programs.open, info.names),
+      programList(id, 'close', 'Close while playing', info.programs.close, info.names)),
   ];
 }
 
