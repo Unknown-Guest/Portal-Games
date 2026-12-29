@@ -6,7 +6,7 @@ const path = require('path');
 const { vdf } = require('../src/core/vdf');
 const finders = require('../src/core/finders');
 const { Library, total } = require('../src/core/library');
-const { running, matcher } = require('../src/core/running');
+const { running, matcher, programsOf } = require('../src/core/running');
 const { covers, steamCover } = require('../src/core/covers');
 const { actions, folderSize, mayClose } = require('../src/core/actions');
 const { choices } = require('../src/core/programs');
@@ -281,4 +281,16 @@ test('lists programs to open or close', () => {
   lib.addProgram(id, 'open', open[2].value, 'Store Music');
   assert.equal(lib.game(id).names[open[2].value], 'Store Music');
   assert.throws(() => lib.addProgram(id, 'close', open[2].value));
+});
+
+test('finds everything to stop for one game, and nothing else', async () => {
+  const games = [{ id: 'a', dirs: ['D:\\Games\\Alpha'] }, { id: 'm', java: true }];
+  const list = () => [
+    { pid: 1, path: 'D:\\Games\\Alpha\\a.exe' }, { pid: 2, path: 'D:\\Games\\Alpha\\CrashReporter.exe' },
+    { pid: 3, path: 'D:\\Games\\Alpha\\EasyAntiCheat\\eac.exe' }, { pid: 4, path: 'C:\\Windows\\explorer.exe' },
+    { pid: 5, path: 'C:\\j\\javaw.exe' }, { pid: 6, path: 'C:\\j\\javaw.exe' },
+  ];
+  const lines = async () => ({ 5: 'javaw net.minecraft.client.main.Main', 6: 'javaw -jar tool.jar' });
+  assert.deepEqual(await programsOf('a', games, list, lines), [1, 2]);
+  assert.deepEqual(await programsOf('m', games, list, lines), [5]);
 });

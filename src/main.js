@@ -6,7 +6,7 @@ const { pathToFileURL } = require('url');
 const { Library } = require('./core/library');
 const finders = require('./core/finders');
 const { system, commandLines } = require('./core/system');
-const { running } = require('./core/running');
+const { running, programsOf } = require('./core/running');
 const { covers } = require('./core/covers');
 const { updater } = require('./core/updater');
 const { actions, folderSize, current } = require('./core/actions');
@@ -110,6 +110,22 @@ async function start() {
     close: (pid) => new Promise((resolve) => execFile(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'), ['/PID', String(pid)], { windowsHide: true }, () => resolve())),
   });
 
+  // --- stopping a game that has gone wrong ---
+  const taskkill = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
+  const end = test?.processes
+    ? async (pid) => { test.processes = test.processes.filter((p) => p.pid !== pid); }
+    : (pid) => new Promise((resolve) => execFile(taskkill, ['/F', '/PID', String(pid)], { windowsHide: true }, () => resolve()));
+  const stop = async (id) => {
+    library.get(id);
+    const games = Object.values(library.data.games).filter((g) => g.installed !== false);
+    const pids = await programsOf(id, games, list, commandLines);
+    for (const pid of pids) await end(pid);
+    await new Promise((r) => setTimeout(r, 1000));
+    if ((await programsOf(id, games, list, commandLines)).length) throw new Error('Could not stop it');
+    await watch();
+    push();
+  };
+
   // --- the keyboard shortcut ---
   const shortcut = () => {
     globalShortcut.unregisterAll();
@@ -181,6 +197,7 @@ async function start() {
     info: () => ({ ...updates.get(), startup: app.getLoginItemSettings(loginItem).openAtLogin }),
     scan: () => scan(),
     play,
+    stop,
     game: async (id) => {
       const info = library.game(id), folder = library.folder(id), g = library.get(id);
       // Folders without a recorded size are measured once; added programs may sit anywhere, so not those.

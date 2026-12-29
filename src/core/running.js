@@ -1,5 +1,6 @@
 // Works out which games the running programs belong to.
 const { HELPER } = require('./files');
+const { mayClose } = require('./actions');
 
 const norm = (p) => String(p || '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
 const base = (p) => p.slice(p.lastIndexOf('\\') + 1);
@@ -19,11 +20,11 @@ function matcher(games) {
   dirs.sort((a, b) => b[0].length - a[0].length);
   return {
     java,
-    of(file) {
+    of(file, helpers = false) {
       const p = norm(file), name = base(p);
       const own = exes.get(p) || names.get(name);
       if (own) return own;
-      if (HELPER.test(name)) return null;
+      if (!helpers && HELPER.test(name)) return null;
       return dirs.find(([d]) => p.startsWith(d))?.[1] || null;
     },
   };
@@ -49,4 +50,19 @@ function running({ list, commandLines }) {
     return found;
   };
 }
-module.exports = { running, matcher };
+// Every program that belongs to one game, for stopping it. Its own crash reporters and helpers are
+// included; Windows, launchers and anti-cheat never are.
+async function programsOf(id, games, list, commandLines) {
+  const match = matcher(games), pids = [], javas = [];
+  for (const p of list()) {
+    if (!mayClose(p.path)) continue;
+    if (match.of(p.path, true) === id) pids.push(p.pid);
+    else if (match.java === id && /(^|[\\/])javaw?\.exe$/i.test(p.path)) javas.push(p.pid);
+  }
+  if (javas.length) {
+    const lines = await commandLines(javas);
+    pids.push(...javas.filter((pid) => CLIENT.test(lines[pid] || '')));
+  }
+  return pids;
+}
+module.exports = { running, matcher, programsOf };

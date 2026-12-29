@@ -44,9 +44,12 @@ function art(g) {
 }
 
 // Starts the game straight from the library, without opening its details.
-function playButton(g) {
-  const b = button(g.playing ? 'Playing' : g.installed ? 'Play' : 'Uninstalled', () => act('play', g.id), 'play', 'play');
-  b.disabled = !g.canPlay || g.playing;
+function playButton(g, className = 'play') {
+  // Stopping loses anything unsaved, so it takes a second press.
+  const b = g.playing
+    ? button('Stop', (e) => twice(e.currentTarget, () => act('stop', g.id)), `${className} danger`, 'stop')
+    : button(g.installed ? 'Play' : 'Uninstalled', () => act('play', g.id), className, 'play');
+  b.disabled = !g.playing && !g.canPlay;
   b.setAttribute('aria-label', `${b.textContent} ${g.name}`);
   return b;
 }
@@ -181,8 +184,7 @@ async function gamePage() {
   const name = g.source === 'manual'
     ? el('input', { value: g.name, maxLength: 80, id: 'rename', onchange: () => again('rename', id, name.value) })
     : el('div', { className: 'title' }, g.name);
-  const play = button(g.playing ? 'Playing' : g.installed ? 'Play' : 'Uninstalled', () => act('play', id), 'primary big', 'play');
-  play.disabled = !g.canPlay || g.playing;
+  const play = playButton(g, g.playing ? 'big' : 'primary big');
   const collections = state.collections.length
     ? el('div', { className: 'chips' }, state.collections.map((c) => button(c, () => again('collect', id, c, !g.collections.includes(c)), g.collections.includes(c) ? 'on' : '')))
     : null;
@@ -222,6 +224,14 @@ function pick(stale = false, not = '') {
     el('div', { className: 'row' }, button('Again', () => pick(stale, g?.id), '', 'dice'), button('Close', closeModal))));
 }
 
+// In full screen the cover is the button, so stopping asks in a box of its own.
+function askStop(g) {
+  const cancel = button('Cancel', closeModal);
+  modal(el('div', { className: 'box' }, el('h2', {}, g.name),
+    el('div', { className: 'row' }, button('Stop', () => { closeModal(); act('stop', g.id); }, 'danger', 'stop'), cancel)));
+  cancel.focus();
+}
+
 // --- the full screen view, made for a controller ---
 async function setBig(on) {
   big = on;
@@ -235,7 +245,7 @@ function bigPage() {
   const games = state.games.filter((g) => g.installed && !g.hidden && g.canPlay).sort((a, b) => b.lastPlayed - a.lastPlayed || a.name.localeCompare(b.name));
   return [
     el('div', { className: 'tools' }, el('span', { className: 'grow' }), button('Exit', () => setBig(false), 'back', 'close')),
-    el('div', { className: 'tiles huge' }, games.map((g) => el('button', { type: 'button', className: `tile${g.playing ? ' playing' : ''}`, title: g.name, onclick: () => act('play', g.id) },
+    el('div', { className: 'tiles huge' }, games.map((g) => el('button', { type: 'button', className: `tile${g.playing ? ' playing' : ''}`, title: g.name, onclick: () => (g.playing ? askStop(g) : act('play', g.id)) },
       g.playing ? el('span', { className: 'tag' }, 'PLAYING') : null, art(g), el('span', { className: 'meta' }, el('strong', {}, g.name), el('small', {}, time(g.ms)))))),
     games.length ? null : el('div', { className: 'empty' }, 'No games'),
   ].filter(Boolean);

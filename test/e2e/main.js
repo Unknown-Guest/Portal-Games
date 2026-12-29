@@ -45,7 +45,14 @@ module.exports = async ({ app, win, library, api, fakeUpdates }) => {
     assert.ok(await run('[...document.querySelectorAll(".game")].every((g) => g.querySelector("button.play"))'), 'a game has no play button');
     // The library uses the width of the window.
     assert.ok(await run('document.querySelector("#main").clientWidth - document.querySelector(".tools").offsetWidth < 90'), 'space is wasted');
-    if (child) { child.kill(); await until('game closed', () => !library.playing.has(game), 30000); }
+    // STOP asks twice, then really ends the game.
+    const stopButton = 'document.querySelector(".tiles .tile.playing").parentElement.querySelector("button.danger")';
+    await run(`${stopButton}.click()`);
+    assert.ok(library.playing.has(game), 'one press must not stop a game');
+    await run(`${stopButton}.click()`);
+    await until('game stopped', () => !library.playing.has(game), 30000);
+    if (child) await until('process ended', () => child.exitCode !== null || child.signalCode !== null);
+    await until('play button back', () => run('!document.querySelector(".tile.playing")'));
 
     // A press anywhere on ADD must reach ADD, not something invisible lying over it.
     assert.ok(await run(`(() => { const b = [...document.querySelectorAll('.tools button')].find((x) => x.textContent === 'Add'); const r = b.getBoundingClientRect();
