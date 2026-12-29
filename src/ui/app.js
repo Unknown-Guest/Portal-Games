@@ -5,7 +5,10 @@ const order = {
   name: (a, b) => a.name.localeCompare(b.name), last: (a, b) => b.lastPlayed - a.lastPlayed || a.name.localeCompare(b.name),
   most: (a, b) => b.ms - a.ms || a.name.localeCompare(b.name), added: (a, b) => b.added - a.added || a.name.localeCompare(b.name),
 };
-let tab = 'library', state = null, search = '', filter = 'all', open = null;
+let tab = 'library', state = null, search = '', filter = 'all', open = null, big = false;
+const BREAKS = [[0, 'Off'], [30, '30 min'], [60, '1 hour'], [90, '90 min'], [120, '2 hours'], [180, '3 hours']];
+const SHORTCUTS = [['', 'Off'], ['Control+Alt+G', 'Ctrl + Alt + G'], ['Control+Shift+G', 'Ctrl + Shift + G'], ['Control+Alt+P', 'Ctrl + Alt + P']];
+const bytes = (n) => (n >= 1e9 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1024 ** 2))} MB`);
 
 const time = (ms) => (ms ? span(ms) : '0M');
 const when = (t) => (t ? new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Never');
@@ -18,6 +21,12 @@ const toast = (message) => {
 };
 const act = async (...args) => { try { return await call(...args); } catch (e) { toast(e.message); } };
 const button = (text, onclick, className = '', name = '') => el('button', { type: 'button', className, onclick }, name ? icon(name) : null, text);
+const iconButton = (label, name, onclick) => {
+  const b = button('', onclick, '', name);
+  b.title = label;
+  b.setAttribute('aria-label', label);
+  return b;
+};
 const toggle = (checked, onchange, label) => {
   const input = el('input', { type: 'checkbox', checked, onchange: () => onchange(input.checked) });
   input.setAttribute('aria-label', label);
@@ -92,7 +101,9 @@ function libraryPage() {
     el('div', { className: 'tools' }, box, sort,
       button('', () => act('settings', { view: s.view === 'grid' ? 'list' : 'grid' }), '', s.view === 'grid' ? 'list' : 'grid'),
       el('span', { className: 'switch' }, 'Launchers', toggle(s.groups, (on) => act('settings', { groups: on }), 'Group by launcher')),
-      button('Add', async () => { const id = await act('add'); if (id) { await refresh(); details(id); } }, '', 'plus')),
+      button('Add', async () => { const id = await act('add'); if (id) { await refresh(); details(id); } }, '', 'plus'),
+      iconButton('Pick for me', 'dice', () => pick()),
+      iconButton('Full screen', 'full', () => setBig(true))),
     el('div', { className: 'chips' }, chip('all', 'All'), chip('favourites', 'Favourites'),
       state.collections.map((c) => chip(`c:${c}`, c)), state.games.some((g) => g.hidden) ? chip('hidden', 'Hidden') : null,
       button('', newCollection, '', 'plus'),
@@ -106,10 +117,10 @@ function twice(target, go) {
   if (target.dataset.sure) return go();
   target.dataset.sure = '1';
   target.textContent = 'Press again';
-  setTimeout(() => { if (target.isConnected) draw(); if (open) details(open); }, 3000);
+  setTimeout(() => { if (target.isConnected) draw(); }, 3000);
 }
 
-function closeModal() { open = null; $('#modal').hidden = true; $('#modal').replaceChildren(); }
+function closeModal() { $('#modal').hidden = true; $('#modal').replaceChildren(); }
 function modal(box) { const m = $('#modal'); m.replaceChildren(box); m.hidden = false; }
 
 function newCollection() {
@@ -121,31 +132,88 @@ function newCollection() {
 }
 
 function details(id) {
-  const g = state.games.find((x) => x.id === id);
-  if (!g) return closeModal();
   open = id;
+  big = false;
+  $('#main').scrollTop = 0;
+  draw();
+}
+const leave = () => { open = null; draw(); };
+
+function programList(id, kind, label, programs) {
+  const name = (p) => p.split(/[\\/]/).pop().replace(/\.(exe|lnk)$/i, '');
+  return el('div', { className: 'card' }, el('h2', {}, label),
+    programs.map((p) => el('div', { className: 'item', title: p }, el('span', { className: 'grow' }, name(p)),
+      button('', async () => { await act('removeProgram', id, kind, p); draw(); }, 'icon', 'close'))),
+    button('Add program', async () => { await act('addProgram', id, kind); draw(); }, '', 'plus'));
+}
+
+async function gamePage() {
+  const g = state.games.find((x) => x.id === open);
+  if (!g) { open = null; return libraryPage(); }
+  const id = g.id, info = await call('game', id);
   const own = !['steam', 'epic'].includes(g.source);
-  const again = async (...args) => { await act(...args); await refresh(); };
+  const again = async (...args) => { await act(...args); await refresh(); draw(); };
   const name = g.source === 'manual'
     ? el('input', { value: g.name, maxLength: 80, id: 'rename', onchange: () => again('rename', id, name.value) })
     : el('div', { className: 'title' }, g.name);
-  const play = button(g.playing ? 'Playing' : g.installed ? 'Play' : 'Uninstalled', async () => { await act('play', id); }, 'primary big', 'play');
+  const play = button(g.playing ? 'Playing' : g.installed ? 'Play' : 'Uninstalled', () => act('play', id), 'primary big', 'play');
   play.disabled = !g.canPlay || g.playing;
   const collections = state.collections.length
     ? el('div', { className: 'chips' }, state.collections.map((c) => button(c, () => again('collect', id, c, !g.collections.includes(c)), g.collections.includes(c) ? 'on' : '')))
     : null;
-  modal(el('div', { className: 'box detail' }, art(g), el('div', { className: 'side' },
-    name,
-    el('div', { className: 'facts' }, el('span', {}, 'Played'), el('b', {}, time(g.ms)), el('span', {}, 'Last played'), el('b', {}, when(g.lastPlayed)), el('span', {}, 'Launcher'), el('b', {}, LAUNCHERS[g.source])),
-    play,
-    el('div', { className: 'row' },
-      button(g.favourite ? 'Unfavourite' : 'Favourite', () => again('favourite', id, !g.favourite), '', 'star'),
-      button(g.hidden ? 'Unhide' : 'Hide', () => again('hide', id, !g.hidden))),
-    collections,
-    own ? el('div', { className: 'row' }, button('Picture', () => again('picture', id)), g.picture ? button('Remove picture', () => again('removePicture', id)) : null) : null,
-    el('div', { className: 'row' },
-      g.source === 'manual' ? button('Remove', (e) => twice(e.currentTarget, async () => { closeModal(); await again('remove', id); }), 'danger') : null,
-      button('Close', closeModal)))));
+  const fact = (label, value) => [el('span', {}, label), el('b', {}, value)];
+  return [
+    el('div', { className: 'tools' }, button('Back', leave, 'back', 'back')),
+    el('div', { className: 'card detail' }, art(g), el('div', { className: 'side' },
+      name,
+      el('div', { className: 'facts' }, fact('Played', time(g.ms)), fact('Last played', when(g.lastPlayed)), fact('Longest session', time(info.longest)),
+        info.size ? fact('Size', bytes(info.size)) : null, fact('Launcher', LAUNCHERS[g.source])),
+      play,
+      el('div', { className: 'row' },
+        button(g.favourite ? 'Unfavourite' : 'Favourite', () => again('favourite', id, !g.favourite), '', 'star'),
+        button(g.hidden ? 'Unhide' : 'Hide', () => again('hide', id, !g.hidden)),
+        info.folder ? button('Open folder', () => act('openFolder', id), '', 'folder') : null),
+      collections,
+      own ? el('div', { className: 'row' }, button('Picture', () => again('picture', id)), g.picture ? button('Remove picture', () => again('removePicture', id)) : null) : null,
+      g.source === 'manual' ? el('div', { className: 'row' }, button('Remove', (e) => twice(e.currentTarget, async () => { open = null; await again('remove', id); }), 'danger')) : null)),
+    el('div', { className: 'pair' },
+      el('div', { className: 'card' }, el('h2', {}, 'Days'), chart(info.days)),
+      el('div', { className: 'card' }, el('h2', {}, 'Weeks'), chart(info.weeks)),
+      programList(id, 'open', 'Open with game', info.programs.open),
+      programList(id, 'close', 'Close while playing', info.programs.close)),
+  ];
+}
+
+// --- pick for me ---
+function pick(stale = false, not = '') {
+  const month = Date.now() - 30 * 86400000;
+  const pool = state.games.filter((g) => g.canPlay && !g.hidden && !g.playing && (!stale || g.lastPlayed < month));
+  const others = pool.filter((g) => g.id !== not);
+  const from = others.length ? others : pool;
+  const g = from[Math.floor(Math.random() * from.length)];
+  modal(el('div', { className: 'box pick' },
+    el('div', { className: 'chips' }, button('Any', () => pick(false), stale ? '' : 'on'), button('Not played lately', () => pick(true), stale ? 'on' : '')),
+    g ? [art(g), el('div', { className: 'title' }, g.name), button('Play', () => { closeModal(); act('play', g.id); }, 'primary big', 'play')] : el('div', { className: 'empty' }, 'No games'),
+    el('div', { className: 'row' }, button('Again', () => pick(stale, g?.id), '', 'dice'), button('Close', closeModal))));
+}
+
+// --- the full screen view, made for a controller ---
+async function setBig(on) {
+  big = on;
+  open = null;
+  closeModal();
+  await act('fullScreen', on);
+  await draw();
+  if (on) $('#main .tile')?.focus();
+}
+function bigPage() {
+  const games = state.games.filter((g) => g.installed && !g.hidden && g.canPlay).sort((a, b) => b.lastPlayed - a.lastPlayed || a.name.localeCompare(b.name));
+  return [
+    el('div', { className: 'tools' }, el('span', { className: 'grow' }), button('Exit', () => setBig(false), 'back', 'close')),
+    el('div', { className: 'tiles huge' }, games.map((g) => el('button', { type: 'button', className: `tile${g.playing ? ' playing' : ''}`, title: g.name, onclick: () => act('play', g.id) },
+      g.playing ? el('span', { className: 'tag' }, 'PLAYING') : null, art(g), el('span', { className: 'meta' }, el('strong', {}, g.name), el('small', {}, time(g.ms)))))),
+    games.length ? null : el('div', { className: 'empty' }, 'No games'),
+  ].filter(Boolean);
 }
 
 // --- stats ---
@@ -181,12 +249,20 @@ async function statsPage() {
 // --- settings ---
 async function settingsPage() {
   const info = await call('info'), s = state.settings;
+  const choice = (key, options) => {
+    const select = el('select', { id: key, onchange: async () => { await act('settings', { [key]: key === 'breakMinutes' ? Number(select.value) : select.value }); await refresh(); draw(); } },
+      options.map(([v, t]) => el('option', { value: v, selected: s[key] === v }, t)));
+    select.setAttribute('aria-label', key === 'breakMinutes' ? 'Break reminder' : 'Keyboard shortcut');
+    return select;
+  };
   const row = (label, control) => el('div', { className: 'item' }, el('span', {}, label), control);
   return [el('div', { className: 'pair' },
     el('div', { className: 'card settings' }, el('h2', {}, 'Settings'),
       row('Start with Windows', toggle(info.startup, (on) => act('startup', on), 'Start with Windows')),
       row('Keep in tray when closed', toggle(s.closeToTray, (on) => act('settings', { closeToTray: on }), 'Keep in tray when closed')),
-      row('Download Epic covers', toggle(s.epicCovers, (on) => act('settings', { epicCovers: on }), 'Download Epic covers'))),
+      row('Download Epic covers', toggle(s.epicCovers, (on) => act('settings', { epicCovers: on }), 'Download Epic covers')),
+      row('Break reminder', choice('breakMinutes', BREAKS)),
+      row('Keyboard shortcut', choice('shortcut', SHORTCUTS))),
     el('div', { className: 'card settings' }, el('h2', {}, 'Games'),
       row(`${state.games.filter((g) => g.installed).length} installed`, button(state.scanning ? 'Looking' : 'Rescan', () => act('scan'), '', 'refresh'))),
     el('div', { className: 'card settings' }, el('h2', {}, 'Updates'),
@@ -197,9 +273,10 @@ async function settingsPage() {
 let drawing = 0;
 async function draw() {
   const mine = ++drawing;
-  const content = tab === 'library' ? libraryPage() : tab === 'stats' ? await statsPage() : await settingsPage();
+  const content = big ? bigPage() : open ? await gamePage() : tab === 'library' ? libraryPage() : tab === 'stats' ? await statsPage() : await settingsPage();
   if (mine !== drawing) return;
   const main = $('#main'), top = main.scrollTop, typing = document.activeElement?.id === 'search';
+  document.body.classList.toggle('big', big);
   main.replaceChildren(...content);
   main.scrollTop = top;
   if (typing) { const s = $('#search'); s?.focus(); s?.setSelectionRange(search.length, search.length); }
@@ -223,21 +300,22 @@ async function refresh() {
   const controls = () => [...($('#modal').hidden ? document : $('#modal')).querySelectorAll('button,select,input')];
   const at = controls().indexOf(document.activeElement);
   await draw();
-  if (open) details(open);
   if (at >= 0 && document.activeElement === document.body) controls()[at]?.focus();
 }
 
 $('#nav').append(...TABS.map(([id, label]) => {
-  const b = button('', () => { tab = id; closeModal(); $('#main').scrollTop = 0; draw(); }, '', id);
+  const b = button('', () => { tab = id; open = null; closeModal(); $('#main').scrollTop = 0; draw(); }, '', id);
   b.append(el('span', {}, label));
   b.title = label;
   b.dataset.tab = id;
   return b;
 }));
 $('#modal').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeModal(); });
-addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+// Back closes whatever is on top: a box, then a game's page, then full screen.
+const back = () => { if (!$('#modal').hidden) closeModal(); else if (open) leave(); else if (big) setBig(false); };
+addEventListener('keydown', (e) => { if (e.key === 'Escape') back(); });
 
-// --- controller: move with the d-pad or left stick, A chooses, B goes back, the shoulders change tabs ---
+// --- controller: move with the d-pad or left stick, A chooses, B goes back, the shoulders change tabs, Start is full screen ---
 function move(dx, dy) {
   const scope = $('#modal').hidden ? document : $('#modal');
   const all = [...scope.querySelectorAll('button:not(:disabled),select,.toggle-switch input')].filter((n) => n.offsetParent);
@@ -260,19 +338,19 @@ function pad() {
     const actions = {
       up: [b(12) || ay < -0.6, () => move(0, -1)], down: [b(13) || ay > 0.6, () => move(0, 1)],
       left: [b(14) || ax < -0.6, () => move(-1, 0)], right: [b(15) || ax > 0.6, () => move(1, 0)],
-      a: [b(0), () => document.activeElement?.click()], b: [b(1), closeModal],
+      a: [b(0), () => document.activeElement?.click()], b: [b(1), back], start: [b(9), () => setBig(!big)],
       prev: [b(4), () => step(-1)], next: [b(5), () => step(1)],
     };
     const now = performance.now();
     for (const [key, [down, go]] of Object.entries(actions)) {
       if (!down) delete held[key];
       else if (!held[key]) { held[key] = now + 400; go(); }
-      else if (now > held[key] && !['a', 'b', 'prev', 'next'].includes(key)) { held[key] = now + 130; go(); }
+      else if (now > held[key] && !['a', 'b', 'start', 'prev', 'next'].includes(key)) { held[key] = now + 130; go(); }
     }
   }
   requestAnimationFrame(pad);
 }
-const step = (n) => { const i = TABS.findIndex(([id]) => id === tab); $('#nav').children[(i + n + TABS.length) % TABS.length].click(); };
+const step = (n) => { if (big) return; const i = TABS.findIndex(([id]) => id === tab); $('#nav').children[(i + n + TABS.length) % TABS.length].click(); };
 addEventListener('gamepadconnected', () => requestAnimationFrame(pad), { once: true });
 
 // While a game runs, updates arrive every few seconds; open lists and text boxes are left alone.

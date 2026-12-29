@@ -1,6 +1,6 @@
 const path = require('path');
 const fs = require('fs');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const electron = require('electron');
 const { pathToFileURL } = require('url');
 const { Library } = require('./core/library');
@@ -9,8 +9,9 @@ const { system, commandLines } = require('./core/system');
 const { running } = require('./core/running');
 const { covers } = require('./core/covers');
 const { updater } = require('./core/updater');
+const { actions, folderSize, current } = require('./core/actions');
 
-const { app, BrowserWindow, ipcMain, Menu, Tray, dialog, shell, protocol, net } = electron;
+const { app, BrowserWindow, ipcMain, Menu, Tray, dialog, shell, protocol, net, globalShortcut, Notification } = electron;
 const hidden = process.argv.includes('--hidden');
 const loginItem = { args: ['--hidden'] };
 const page = (name) => path.join(__dirname, 'ui', name);
@@ -76,7 +77,11 @@ async function start() {
     looking = true;
     try {
       const ids = await look(Object.values(library.data.games).filter((g) => g.installed !== false));
-      library.tick(ids);
+      for (const due of library.tick(ids)) {
+        const minutes = Math.round(due.ms / 60000);
+        if (Notification.isSupported()) new Notification({ title: 'Take a break', body: `${due.name} \u00b7 ${minutes >= 60 ? `${Math.floor(minutes / 60)}h ` : ''}${minutes % 60}m` }).show();
+      }
+      await react(ids, library.data.games);
       const now = [...ids].sort().join();
       if (now !== shown || Date.now() - saved > 30000) {
         const stopped = shown.split(',').some((id) => id && !ids.has(id));
@@ -91,6 +96,24 @@ async function start() {
     } catch (e) { console.error(e); } finally { looking = false; }
   };
   let wasPlaying = false;
+
+  // --- programs that go with a game ---
+  const react = actions({
+    list,
+    open: async (program) => {
+      const file = current(program);
+      if (file) await (/\.lnk$/i.test(file) ? shell.openPath(file) : run(file));
+    },
+    // Asks the program to close, as its own close button would; it is never forced.
+    close: (pid) => new Promise((resolve) => execFile(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'), ['/PID', String(pid)], { windowsHide: true }, () => resolve())),
+  });
+
+  // --- the keyboard shortcut ---
+  const shortcut = () => {
+    globalShortcut.unregisterAll();
+    const keys = library.data.settings.shortcut;
+    if (keys && !globalShortcut.register(keys, show)) throw new Error('Another program uses that shortcut');
+  };
 
   // --- launching ---
   const run = (file, args = []) => new Promise((resolve, reject) => {
@@ -139,12 +162,36 @@ async function start() {
   };
   tray.on('click', show);
 
+  const sizes = new Map();
+  const choose = async () => (await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Programs', extensions: ['exe', 'lnk'] }] })).filePaths[0];
   const api = {
     state: () => ({ ...library.view(), update: updates.get(), scanning: !!scanning, version, titlebar: process.platform === 'win32' }),
     stats: () => library.stats(),
     info: () => ({ ...updates.get(), startup: app.getLoginItemSettings(loginItem).openAtLogin }),
     scan: () => scan(),
     play,
+    game: async (id) => {
+      const info = library.game(id), folder = library.folder(id), g = library.get(id);
+      // Folders without a recorded size are measured once; added programs may sit anywhere, so not those.
+      if (!info.size && g.source !== 'manual' && g.dirs?.[0]) {
+        if (!sizes.has(id)) sizes.set(id, await folderSize(g.dirs[0]));
+        info.size = sizes.get(id);
+      }
+      return { ...info, folder: !!folder && fs.existsSync(folder) };
+    },
+    openFolder: async (id) => { if (await shell.openPath(library.folder(id))) throw new Error('Could not open the folder'); },
+    addProgram: async (id, kind) => {
+      let file = await choose();
+      if (!file) return;
+      if (/\.lnk$/i.test(file)) {
+        const link = shell.readShortcutLink(file);
+        // A shortcut that passes extra words to its program only works when opened as a shortcut.
+        if (!(kind === 'open' && link.args)) file = link.target;
+      }
+      library.addProgram(id, kind, file);
+    },
+    removeProgram: (id, kind, exe) => library.removeProgram(id, kind, exe),
+    fullScreen: (on) => win.setFullScreen(!!on),
     add: async () => {
       const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Games and programs', extensions: ['exe', 'lnk'] }] });
       let file = r.filePaths[0];
@@ -172,7 +219,11 @@ async function start() {
     removeCollection: (name) => { library.removeCollection(name); push(); },
     collect: (id, name, on) => { library.collect(id, name, on); push(); },
     settings: (input) => {
+      const before = library.data.settings.shortcut;
       library.settings(input);
+      if (input.shortcut !== undefined) {
+        try { shortcut(); } catch (e) { library.settings({ shortcut: before }); try { shortcut(); } catch {} push(); throw e; }
+      }
       if (input.epicCovers) art.fetchEpic(Object.values(library.data.games)).then((got) => { if (got) { version++; push(); } });
       push();
     },
@@ -186,6 +237,7 @@ async function start() {
     try { return { value: await api[name](...args) }; } catch (err) { return { error: err.message }; } finally { if (['play', 'add', 'remove', 'hide'].includes(name)) trayMenu(); }
   });
 
+  try { shortcut(); } catch {}
   app.on('before-quit', () => { quitting = true; library.save(); });
   await win.loadFile(page('index.html'));
   trayMenu();

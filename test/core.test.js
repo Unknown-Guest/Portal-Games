@@ -8,6 +8,7 @@ const finders = require('../src/core/finders');
 const { Library, total } = require('../src/core/library');
 const { running, matcher } = require('../src/core/running');
 const { covers, steamCover } = require('../src/core/covers');
+const { actions, folderSize, mayClose } = require('../src/core/actions');
 const { fake, put } = require('./fake');
 
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'portal-games-'));
@@ -199,4 +200,57 @@ test('Minecraft is only the launcher, which counts time from both editions', () 
   // Without the Store launcher there is still only one entry.
   env.system.startApps = env.system.startApps.filter((a) => a.name !== 'Minecraft Launcher');
   assert.deepEqual(finders.scan(env).games.filter((g) => g.java).map((g) => g.id), ['minecraft:launcher']);
+});
+
+test('programs open with a game, and closed ones come back after it', async () => {
+  const running = [{ pid: 1, path: 'C:\\Apps\\Music.exe' }];
+  const log = [];
+  const step = actions({
+    list: () => running,
+    open: async (exe) => { log.push(`open ${exe}`); running.push({ pid: 9, path: exe }); },
+    close: async (pid) => { log.push(`close ${pid}`); running.splice(running.findIndex((p) => p.pid === pid), 1); },
+  });
+  const games = { g: { programs: { open: ['C:\\Apps\\Chat.exe'], close: ['c:\\apps\\music.exe', 'C:\\Windows\\explorer.exe', 'C:\\Apps\\NotRunning.exe'] } } };
+  await step(new Set(['g']), games);
+  assert.deepEqual(log, ['close 1', 'open C:\\Apps\\Chat.exe']);
+  await step(new Set(), games);
+  await step(new Set(['g']), games);   // a quick restart changes nothing
+  assert.equal(log.length, 2);
+  for (let i = 0; i < 3; i++) await step(new Set(), games);
+  assert.deepEqual(log.slice(2), ['open c:\\apps\\music.exe']);
+});
+
+test('never closes Windows, launchers or anti-cheat', () => {
+  for (const exe of ['C:\\Windows\\System32\\svchost.exe', 'D:\\Steam\\steam.exe', 'C:\\Program Files (x86)\\EasyAntiCheat\\x.exe', 'C:\\x\\EasyAntiCheat_EOS.exe', 'C:\\Program Files\\Riot Vanguard\\vgtray.exe']) assert.equal(mayClose(exe), false, exe);
+  assert.equal(mayClose('C:\\Users\\a\\AppData\\Local\\Discord\\app\\Discord.exe'), true);
+  const lib = new Library(temp());
+  const id = lib.addManual('C:\\G\\g.exe', 'G');
+  assert.throws(() => lib.addProgram(id, 'close', 'D:\\Steam\\steam.exe'));
+  lib.addProgram(id, 'open', 'C:\\a.exe');
+  lib.addProgram(id, 'close', 'C:\\A.exe');
+  assert.deepEqual(lib.game(id).programs, { open: [], close: ['C:\\A.exe'] });
+});
+
+test('keeps the longest session and says when a break is due', () => {
+  let now = new Date(2026, 5, 10, 12).getTime();
+  const lib = new Library(temp(), () => now);
+  const id = lib.addManual('C:\\G\\g.exe', 'G');
+  lib.settings({ breakMinutes: 30, shortcut: 'Control+Alt+Delete' });
+  assert.equal(lib.data.settings.shortcut, '');
+  const play = (minutes) => { let due = 0; for (let i = 0; i <= minutes * 12; i++) { now += 5000; due += lib.tick(new Set([id])).length; } return due; };
+  assert.equal(play(65), 2);
+  lib.tick(new Set());
+  assert.equal(play(10), 0);
+  assert.ok(lib.game(id).longest >= 65 * 60000 && lib.game(id).longest < 66 * 60000);
+  assert.ok(lib.game(id).days.at(-1).ms >= 75 * 60000);
+});
+
+test('knows install sizes and measures a folder', async () => {
+  const env = fake(temp());
+  put(path.join(env.steamDir, 'steamapps', 'appmanifest_10.acf'), '"AppState" { "appid" "10" "name" "Neon Drift" "installdir" "Neon Drift" "StateFlags" "4" "SizeOnDisk" "5000" }');
+  assert.equal(finders.steam(env).find((g) => g.id === 'steam:10').size, 5000);
+  const dir = temp();
+  put(path.join(dir, 'a', 'b.bin'), '12345');
+  put(path.join(dir, 'c.bin'), '123');
+  assert.equal(await folderSize(dir), 8);
 });

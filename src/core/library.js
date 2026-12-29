@@ -2,12 +2,16 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { mayClose } = require('./actions');
 
 const LONGEST_GAP = 30000;   // longer than this between looks means the PC was asleep
 const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const fresh = () => ({ games: {}, days: {}, collections: [], settings: { closeToTray: true, epicCovers: true, view: 'grid', groups: false, sort: 'name' } });
+const fresh = () => ({ games: {}, days: {}, collections: [], settings: { closeToTray: true, epicCovers: true, view: 'grid', groups: false, sort: 'name', breakMinutes: 0, shortcut: '' } });
 const total = (g) => Math.max(g.steamMs || 0, (g.base || 0) + (g.ms || 0));
 const clean = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
+
+const BREAKS = [0, 30, 60, 90, 120, 180];
+const SHORTCUTS = ['', 'Control+Alt+G', 'Control+Shift+G', 'Control+Alt+P'];
 
 class Library {
   constructor(dir, now = Date.now) {
@@ -87,11 +91,17 @@ class Library {
   tick(ids) {
     const now = this.now(), passed = now - this.last;
     const count = this.last && passed > 0 && passed <= LONGEST_GAP;
+    const due = [], every = this.data.settings.breakMinutes * 60000;
     for (const id of ids) {
       const g = this.data.games[id];
       if (!g) continue;
       // Time counts only for a game that was also running at the look before.
+      if (!count || !this.playing.has(id)) g.session = 0;
       if (count && this.playing.has(id)) {
+        const before = g.session || 0;
+        g.session = before + passed;
+        g.longest = Math.max(g.longest || 0, g.session);
+        if (every && Math.floor(g.session / every) > Math.floor(before / every)) due.push({ name: g.name, ms: g.session });
         g.ms = (g.ms || 0) + passed;
         const today = this.data.days[day(now)] ||= {};
         today[id] = (today[id] || 0) + passed;
@@ -100,6 +110,45 @@ class Library {
     }
     this.playing = new Set(ids);
     this.last = now;
+    return due;
+  }
+
+  addProgram(id, kind, exe) {
+    const g = this.get(id);
+    if (!['open', 'close'].includes(kind)) throw new Error('Unknown');
+    // A shortcut can only be opened: what it starts cannot be told apart well enough to close it.
+    if (!(kind === 'open' ? /\.(exe|lnk)$/i : /\.exe$/i).test(exe)) throw new Error('Choose a program (.exe)');
+    if (kind === 'close' && !mayClose(exe)) throw new Error('That program cannot be closed');
+    g.programs ||= {};
+    const same = (p) => p.toLowerCase() === exe.toLowerCase();
+    // One program cannot be both opened and closed.
+    for (const k of ['open', 'close']) g.programs[k] = (g.programs[k] || []).filter((p) => !same(p));
+    g.programs[kind].push(exe);
+    this.save();
+  }
+
+  removeProgram(id, kind, exe) {
+    const g = this.get(id);
+    if (g.programs?.[kind]) g.programs[kind] = g.programs[kind].filter((p) => p !== exe);
+    this.save();
+  }
+
+  folder(id) {
+    const g = this.get(id);
+    return g.source === 'manual' ? path.dirname(g.launch.exe) : g.folder || g.dirs?.[0] || '';
+  }
+
+  // Everything a game's own page shows.
+  game(id) {
+    const g = this.get(id);
+    const now = new Date(this.now());
+    const back = (n) => day(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n, 12));
+    const on = (n) => this.data.days[back(n)]?.[id] || 0;
+    return {
+      longest: g.longest || 0, size: g.size || 0, programs: { open: g.programs?.open || [], close: g.programs?.close || [] },
+      days: Array.from({ length: 14 }, (_, i) => 13 - i).map((n) => ({ label: back(n).slice(8), ms: on(n) })),
+      weeks: Array.from({ length: 8 }, (_, i) => 7 - i).map((w) => ({ label: back(w * 7 + 6).slice(5).split('-').reverse().join('/'), ms: Array.from({ length: 7 }, (_, d) => on(w * 7 + d)).reduce((a, b) => a + b, 0) })),
+    };
   }
 
   addManual(exe, name) {
@@ -148,6 +197,8 @@ class Library {
     for (const k of ['closeToTray', 'epicCovers', 'groups']) if (input[k] !== undefined) s[k] = !!input[k];
     if (['grid', 'list'].includes(input.view)) s.view = input.view;
     if (['name', 'last', 'most', 'added'].includes(input.sort)) s.sort = input.sort;
+    if (BREAKS.includes(input.breakMinutes)) s.breakMinutes = input.breakMinutes;
+    if (SHORTCUTS.includes(input.shortcut)) s.shortcut = input.shortcut;
     this.save();
   }
 

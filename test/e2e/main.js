@@ -68,7 +68,7 @@ module.exports = async ({ app, win, library, api, fakeUpdates }) => {
     await until('grid', () => run('!!document.querySelector(".tiles .ic-star")'));
     await run('[...document.querySelectorAll(".tiles .tile")].find((t) => t.title === "Hollow Signal").click()');
     await shot('05-game');
-    await press('Close');
+    await press('Back');
     const added = library.addManual(path.join(os.tmpdir(), 'My Game.exe'), 'My Game');
     const target = library.get(added);
     fs.writeFileSync(target.launch.exe, 'x');
@@ -77,11 +77,29 @@ module.exports = async ({ app, win, library, api, fakeUpdates }) => {
     await until('added game', () => run('[...document.querySelectorAll(".tile")].some((t) => t.title === "My Game")'));
     await run('[...document.querySelectorAll(".tiles .tile")].find((t) => t.title === "My Game").click()');
     await shot('06-added-game');
-    await press('Close');
+    await press('Back');
 
     await run('{ const s = document.querySelector("#search"); s.value = "neon"; s.dispatchEvent(new Event("input")) }');
     await until('search', () => run('document.querySelectorAll("#results .tile").length === 1'));
     await run('{ const s = document.querySelector("#search"); s.value = ""; s.dispatchEvent(new Event("input")) }');
+
+    // A game's page, with programs listed.
+    library.addProgram('steam:10', 'open', 'C:\\Apps\\Discord.exe');
+    library.addProgram('steam:10', 'close', 'C:\\Apps\\Music Player.exe');
+    await run('[...document.querySelectorAll(".tiles .tile")].find((t) => t.title === "Neon Drift").click()');
+    await until('game page', () => run('document.querySelectorAll("#main .chart").length === 2 && document.querySelector("#main").textContent.includes("Music Player")'));
+    await shot('12-game-page');
+    await press('Back');
+    await click('.tools button[title="Pick for me"]');
+    await until('pick', () => run('!!document.querySelector(".pick .title")'));
+    await shot('13-pick');
+    await press('Close');
+    await click('.tools button[title="Full screen"]');
+    await until('full screen', () => run('document.body.classList.contains("big") && !!document.querySelector(".tiles.huge .tile")'));
+    await sleep(1500);
+    await shot('14-full-screen');
+    await press('Exit');
+    await until('normal', () => run('!document.body.classList.contains("big")'));
 
     await click('#nav button[title="Stats"]');
     await until('stats', () => run('!!document.querySelector(".chart")'));

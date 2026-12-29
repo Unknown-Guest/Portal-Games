@@ -99,3 +99,19 @@ button.line .art b{display:none}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
 @media (max-width:1000px){.pair{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){.rows .game>button.play{width:44px;font-size:0}button.line small{display:none}}
+/* a game's own page */
+.tools .back{flex:0 0 auto}
+.card.detail{width:auto;display:flex;flex-direction:row;gap:24px;align-items:flex-start}
+.card.detail>.art{width:240px}
+.card>button{align-self:flex-start;margin-top:8px}
+.pick{width:380px;display:flex;flex-direction:column;gap:12px}
+.pick>.art{width:180px;align-self:center;border:1px solid rgba(255,255,255,.3)}
+.pick .title{text-align:center;font-weight:bold;letter-spacing:3px;text-transform:uppercase;overflow-wrap:anywhere}
+.settings select{width:auto;min-width:170px}
+/* full screen */
+body.big #rail{display:none}
+body.big #main{padding:24px 40px}
+.tiles.huge{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:28px}
+.tiles.huge .tile:focus{transform:scale(1.04);box-shadow:0 0 26px var(--white)}
+.tiles.huge .meta strong{font-size:15px}
+@media (max-width:640px){.card.detail{flex-direction:column}.card.detail>.art{width:160px;align-self:center}}

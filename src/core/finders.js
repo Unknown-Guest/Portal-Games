@@ -44,7 +44,7 @@ function steam({ steamDir, system }) {
       if (STEAM_TOOLS.test(a.appid)) continue;
       // Bit 4 means fully installed; a game still downloading is left out.
       if (a.stateflags && !(Number(a.stateflags) & 4)) continue;
-      manifests.push({ appid: a.appid, name: a.name, installdir: a.installdir, apps });
+      manifests.push({ appid: a.appid, name: a.name, installdir: a.installdir, size: Number(a.sizeondisk) || 0, apps });
     }
   }
   steamNames(manifests, steamDir, system);
@@ -52,7 +52,7 @@ function steam({ steamDir, system }) {
   for (const a of manifests) {
     if (TOOL_NAMES.test(a.name)) continue;
     found.set(a.appid, game('steam', a.appid, a.name, {
-      dirs: [path.join(a.apps, 'common', a.installdir)], launch: { url: `steam://rungameid/${a.appid}` },
+      size: a.size, dirs: [path.join(a.apps, 'common', a.installdir)], launch: { url: `steam://rungameid/${a.appid}` },
     }));
   }
   return [...found.values()];
@@ -87,7 +87,7 @@ function epic({ programData }) {
     if (!exists(m.InstallLocation)) continue;
     const key = [m.CatalogNamespace, m.CatalogItemId, m.AppName].map((p) => encodeURIComponent(p || '')).join('%3A');
     found.set(m.AppName, game('epic', m.AppName, m.DisplayName, {
-      dirs: [path.resolve(m.InstallLocation)], catalogId: m.CatalogItemId,
+      size: Number(m.InstallSize) || 0, dirs: [path.resolve(m.InstallLocation)], catalogId: m.CatalogItemId,
       launch: { url: `com.epicgames.launcher://apps/${key}?action=launch&silent=true` },
     }));
   }
@@ -215,7 +215,7 @@ function minecraft({ system, appData }) {
   // The Store version of the launcher stays the Xbox entry it has always been.
   const [source, key] = launcher ? ['xbox', launcher.id.split('!')[0]] : ['minecraft', 'launcher'];
   return [game(source, key, opens ? 'Minecraft Launcher' : 'Minecraft', {
-    java: true, names: ['minecraft.windows.exe'], launch: opens || (bedrock ? storeApp(bedrock.id) : null),
+    folder: played ? path.join(appData, '.minecraft') : '', java: true, names: ['minecraft.windows.exe'], launch: opens || (bedrock ? storeApp(bedrock.id) : null),
   })];
 }
 

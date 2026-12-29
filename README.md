@@ -1,7 +1,8 @@
 # Portal Games
 
 One library for the games on your Windows PC. It finds installed games, starts them through their own
-launchers, and counts how long you play them.
+launchers, and counts how long you play them. It can open or close other programs with a game, remind you
+to take a break, pick a game for you and fill the screen for a controller.
 
 **Download:** [PortalGamesSetup.exe](https://github.com/Unknown-Guest/Portal-Games/releases/latest/download/PortalGamesSetup.exe)
 
