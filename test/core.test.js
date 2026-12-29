@@ -10,6 +10,7 @@ const { running, matcher, programsOf } = require('../src/core/running');
 const { covers, steamCover } = require('../src/core/covers');
 const { actions, folderSize, mayClose } = require('../src/core/actions');
 const { choices } = require('../src/core/programs');
+const { gameLogo, launcherLogo, programLogo } = require('../src/core/logos');
 const { fake, put } = require('./fake');
 
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'portal-games-'));
@@ -293,4 +294,23 @@ test('finds everything to stop for one game, and nothing else', async () => {
   const lines = async () => ({ 5: 'javaw net.minecraft.client.main.Main', 6: 'javaw -jar tool.jar' });
   assert.deepEqual(await programsOf('a', games, list, lines), [1, 2]);
   assert.deepEqual(await programsOf('m', games, list, lines), [5]);
+});
+
+test('finds the small icon of games, launchers and Store apps', () => {
+  const root = temp();
+  const steamDir = path.join(root, 'Steam');
+  const own = put(path.join(steamDir, 'appcache', 'librarycache', '10', `${'ab'.repeat(20)}.jpg`));
+  assert.equal(gameLogo({ id: 'steam:10', source: 'steam', dirs: [] }, { steamDir }), own);
+  const store = path.join(root, 'App');
+  put(path.join(store, 'AppxManifest.xml'), '<Package><VisualElements Square44x44Logo="Assets\\Logo.png"/></Package>');
+  put(path.join(store, 'Assets', 'Logo.scale-100.png'));
+  put(path.join(store, 'Assets', 'Logo.targetsize-48.png'));
+  put(path.join(store, 'Assets', 'Logo.targetsize-48_contrast-black.png'));
+  const system = { packages: [{ family: 'A_abc', location: store }], installed: [] };
+  const best = path.join(store, 'Assets', 'Logo.targetsize-48.png');
+  assert.equal(gameLogo({ id: 'x', source: 'xbox', launch: { appsFolder: 'A_abc!App' } }, { system }), best);
+  assert.equal(programLogo('shell:AppsFolder\\A_abc!App', { system }), best);
+  const exe = put(path.join(root, 'G', 'g.exe'));
+  assert.equal(gameLogo({ id: 'manual:1', source: 'manual', launch: { exe } }, {}), exe);
+  assert.equal(launcherLogo('epic', { system }), '');
 });

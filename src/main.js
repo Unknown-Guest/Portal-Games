@@ -11,8 +11,9 @@ const { covers } = require('./core/covers');
 const { updater } = require('./core/updater');
 const { actions, folderSize, current } = require('./core/actions');
 const programs = require('./core/programs');
+const logos = require('./core/logos');
 
-const { app, BrowserWindow, ipcMain, Menu, Tray, dialog, shell, protocol, net, globalShortcut, Notification } = electron;
+const { app, BrowserWindow, ipcMain, Menu, Tray, dialog, shell, protocol, net, globalShortcut, Notification, nativeImage } = electron;
 const hidden = process.argv.includes('--hidden');
 const loginItem = { args: ['--hidden'] };
 const page = (name) => path.join(__dirname, 'ui', name);
@@ -54,6 +55,21 @@ async function start() {
   const updates = updater({ app, autoUpdater: app.isPackaged ? require('electron-updater').autoUpdater : fakeUpdates, onChange: () => push() });
   const push = () => { if (win && !win.isDestroyed()) win.webContents.send('change'); };
 
+  // --- small icons, read once each ---
+  const icons = new Map();
+  const picture = (file) => {
+    if (!file) return Promise.resolve(null);
+    if (!icons.has(file)) {
+      icons.set(file, (async () => {
+        let image = /\.(png|jpe?g|ico)$/i.test(file) ? nativeImage.createFromPath(file) : null;
+        if (!image || image.isEmpty()) image = await app.getFileIcon(/\.lnk$/i.test(file) ? shell.readShortcutLink(file).target : file);
+        return image.isEmpty() ? null : image;
+      })().catch(() => null));
+    }
+    return icons.get(file);
+  };
+  const gameIcon = (g) => picture(logos.gameLogo(g, env));
+
   let scanning = null, version = 1;
   const scan = () => scanning ||= (async () => {
     push();
@@ -63,6 +79,7 @@ async function start() {
       steamDir: sys?.steam ? path.resolve(sys.steam) : path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Steam'),
       programData: process.env.ProgramData, appData: app.getPath('appData'), drives, system: sys,
     };
+    icons.clear();
     library.merge(finders.scan(env));
     try { library.steamHours(finders.steamHours(env)); } catch {}
     version++;
@@ -80,7 +97,9 @@ async function start() {
       const ids = await look(Object.values(library.data.games).filter((g) => g.installed !== false));
       for (const due of library.tick(ids)) {
         const minutes = Math.round(due.ms / 60000);
-        if (Notification.isSupported()) new Notification({ title: 'Take a break', body: `${due.name} \u00b7 ${minutes >= 60 ? `${Math.floor(minutes / 60)}h ` : ''}${minutes % 60}m` }).show();
+        const game = Object.values(library.data.games).find((g) => g.name === due.name);
+        const image = game && await gameIcon(game);
+        if (Notification.isSupported()) new Notification({ ...(image ? { icon: image } : {}), title: 'Take a break', body: `${due.name} \u00b7 ${minutes >= 60 ? `${Math.floor(minutes / 60)}h ` : ''}${minutes % 60}m` }).show();
       }
       await react(ids, library.data.games);
       const now = [...ids].sort().join();
@@ -148,9 +167,18 @@ async function start() {
     else await run(g.launch.exe, g.launch.args);
   };
 
+  const png = (image) => (image ? new Response(image.toPNG(), { headers: { 'content-type': 'image/png' } }) : new Response('', { status: 404 }));
   protocol.handle('cover', async (request) => {
-    const id = decodeURIComponent(new URL(request.url).pathname.slice(1));
+    const url = new URL(request.url);
+    const id = decodeURIComponent(url.pathname.slice(1));
     const g = Object.hasOwn(library.data.games, id) && library.data.games[id];
+    if (url.hostname === 'icon') return png(g ? await gameIcon(g) : null);
+    if (url.hostname === 'launcher') return png(await picture(logos.launcherLogo(id, env)));
+    if (url.hostname === 'program') {
+      // Only programs already chosen for a game have their icons handed out.
+      const chosen = Object.values(library.data.games).some((x) => [...(x.programs?.open || []), ...(x.programs?.close || [])].includes(id));
+      return png(chosen ? await picture(logos.programLogo(id, env)) : null);
+    }
     const file = g && art.file(g);
     if (!file) return new Response('', { status: 404 });
     return net.fetch(pathToFileURL(file).href);
@@ -169,11 +197,13 @@ async function start() {
   win.once('ready-to-show', () => { if (!hidden) win.show(); });
 
   tray = new Tray(page('icon.png'));
-  const trayMenu = () => {
+  const small = async (g) => (await gameIcon(g))?.resize({ width: 16, height: 16 });
+  const trayMenu = async () => {
     const recent = library.view().games.filter((g) => g.canPlay && !g.hidden && g.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, 5);
+    const images = await Promise.all(recent.map((g) => small(library.get(g.id))));
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: 'Open', click: show }, { type: 'separator' },
-      ...recent.map((g) => ({ label: g.name, click: () => play(g.id).catch(() => {}) })),
+      ...recent.map((g, i) => ({ label: g.name, ...(images[i] ? { icon: images[i] } : {}), click: () => play(g.id).catch(() => {}) })),
       ...(recent.length ? [{ type: 'separator' }] : []),
       { label: 'Quit', click: () => app.quit() },
     ]));
@@ -185,12 +215,7 @@ async function start() {
   // What was last offered; the window picks from it by number and never sends a path of its own.
   let offered = [];
   const startMenus = () => [process.env.ProgramData, app.getPath('appData')].filter(Boolean).map((d) => path.join(d, 'Microsoft', 'Windows', 'Start Menu', 'Programs'));
-  const icons = new Map();
-  const iconFor = async (file) => {
-    if (!file) return '';
-    if (!icons.has(file)) icons.set(file, app.getFileIcon(file).then((i) => (i.isEmpty() ? '' : i.toDataURL())).catch(() => ''));
-    return icons.get(file);
-  };
+  const iconFor = async (c) => (await picture(c.icon || logos.programLogo(c.value, env)))?.toDataURL() || '';
   const api = {
     state: () => ({ ...library.view(), update: updates.get(), scanning: !!scanning, version, titlebar: process.platform === 'win32' }),
     stats: () => library.stats(),
@@ -211,7 +236,7 @@ async function start() {
     programs: async (kind) => {
       const links = test?.shortcuts || programs.shortcuts(startMenus(), (f) => shell.readShortcutLink(f));
       offered = programs.choices(kind === 'close' ? 'close' : 'open', { links, startApps: env.system?.startApps || [], running: list() });
-      return Promise.all(offered.map(async (c, n) => ({ n, name: c.name, running: c.running, icon: await iconFor(c.icon) })));
+      return Promise.all(offered.map(async (c, n) => ({ n, name: c.name, running: c.running, icon: await iconFor(c) })));
     },
     chooseProgram: (id, kind, n) => {
       const c = offered[n];

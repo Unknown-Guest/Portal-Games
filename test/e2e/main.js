@@ -67,6 +67,8 @@ module.exports = async ({ app, win, library, api, fakeUpdates }) => {
     await click('.tools .toggle-switch input');
     await api.settings({ view: 'list' });
     await until('list', () => run('!!document.querySelector("button.line")'));
+    await until('icons', () => run('[...document.querySelectorAll("button.line .logo img")].some((i) => i.naturalWidth > 0)'));
+    assert.ok(await run('[...document.querySelectorAll("button.line")].every((r) => r.querySelector(".logo, svg"))'), 'a row has no icon');
     await shot('04-list');
     await api.settings({ view: 'grid' });
 

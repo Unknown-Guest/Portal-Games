@@ -222,7 +222,7 @@ class Library {
     const top = (days) => {
       const by = {};
       for (const d of days) for (const [id, ms] of Object.entries(this.data.days[d] || {})) by[id] = (by[id] || 0) + ms;
-      return Object.entries(by).filter(([id]) => this.data.games[id]).map(([id, ms]) => ({ name: this.data.games[id].name, ms })).sort((a, b) => b.ms - a.ms).slice(0, 5);
+      return Object.entries(by).filter(([id]) => this.data.games[id]).map(([id, ms]) => ({ id, name: this.data.games[id].name, ms })).sort((a, b) => b.ms - a.ms).slice(0, 5);
     };
     return {
       total: Object.values(this.data.games).reduce((a, g) => a + total(g), 0),
@@ -231,7 +231,7 @@ class Library {
       days: span(0, 14).reverse().map((d) => ({ label: d.slice(8), ms: sum(d) })),
       weeks: Array.from({ length: 8 }, (_, i) => 7 - i).map((w) => ({ label: back(w * 7 + 6).slice(5).split('-').reverse().join('/'), ms: span(w * 7, w * 7 + 7).reduce((a, d) => a + sum(d), 0) })),
       topWeek: top(span(0, 7)),
-      topAll: Object.values(this.data.games).map((g) => ({ name: g.name, ms: total(g) })).filter((g) => g.ms).sort((a, b) => b.ms - a.ms).slice(0, 10),
+      topAll: Object.values(this.data.games).map((g) => ({ id: g.id, name: g.name, ms: total(g) })).filter((g) => g.ms).sort((a, b) => b.ms - a.ms).slice(0, 10),
     };
   }
 }

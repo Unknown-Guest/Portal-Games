@@ -125,3 +125,14 @@ button.app img,button.app .blank{width:24px;height:24px;flex-shrink:0}
 button.app .blank{border:1px solid var(--line)}
 button.app .grow{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 button.app small{font-size:9px;letter-spacing:2px;color:#999}
+/* small icons beside names */
+.logo{width:24px;height:24px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center}
+.logo img{width:100%;height:100%;object-fit:contain}
+.logo+.grow{margin-right:auto}
+h2 .logo{width:18px;height:18px;margin-right:8px;vertical-align:middle}
+.named{display:flex;align-items:center;gap:10px;min-width:0}
+.named>.title,.named>input{flex:1;min-width:0}
+.facts .named{gap:8px}
+.facts .named span{color:inherit}
+.facts .logo{width:16px;height:16px}
+.item{gap:10px}

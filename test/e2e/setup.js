@@ -23,6 +23,8 @@ function png(width, height, seed) {
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'portal-games-'));
 const env = fake(path.join(root, 'fake'));
 [10, 20].forEach((id, i) => put(path.join(env.steamDir, 'appcache', 'librarycache', String(id), 'library_600x900.jpg'), png(300, 450, i)));
+// Steam's small icons, named by a long code as Steam does.
+[10, 20].forEach((id, i) => put(path.join(env.steamDir, 'appcache', 'librarycache', String(id), `${'a'.repeat(40)}.jpg`), png(32, 32, i)));
 // Only Windows can be asked what is running; elsewhere the answer is made up too.
 if (process.platform !== 'win32') env.processes = [{ pid: 5, path: path.join(env.steamDir, 'steamapps', 'common', 'Neon Drift', 'game.exe') }];
 // Start menu shortcuts for the program list.

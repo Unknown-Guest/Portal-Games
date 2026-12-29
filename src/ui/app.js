@@ -33,6 +33,16 @@ const toggle = (checked, onchange, label) => {
   return el('span', { className: 'toggle-switch' }, input, el('span', { className: 'toggle-slider' }));
 };
 
+// An app's own small icon, left of its name. A plain mark stands in when there is none.
+function logo(kind, key, fallback = true) {
+  const box = el('span', { className: 'logo' });
+  const img = el('img', { alt: '' });
+  img.onerror = () => (fallback ? img.replaceWith(icon('library')) : box.remove());
+  img.src = `cover://${kind}/${encodeURIComponent(key)}?v=${state.version}`;
+  box.append(img);
+  return box;
+}
+
 function art(g) {
   const box = el('span', { className: 'art' }, el('b', {}, g.name));
   const img = el('img', { alt: '', loading: 'lazy' });
@@ -62,11 +72,11 @@ function tile(g) {
 }
 function line(g) {
   return withPlay(g, el('button', { type: 'button', className: `line${g.installed ? '' : ' gone'}`, onclick: () => details(g.id) },
-    art(g), el('span', { className: 'name' }, g.name), g.playing ? el('small', {}, 'PLAYING') : null,
+    logo('icon', g.id), el('span', { className: 'name' }, g.name), g.playing ? el('small', {}, 'PLAYING') : null,
     el('small', {}, LAUNCHERS[g.source]), el('small', {}, time(g.ms)), el('small', {}, when(g.lastPlayed))));
 }
 const shelf = (games) => (state.settings.view === 'list' ? el('div', { className: 'rows' }, games.map(line)) : el('div', { className: 'tiles' }, games.map(tile)));
-const heading = (text, count) => el('h2', {}, text, el('span', { className: 'count' }, String(count)));
+const heading = (text, count, source) => el('h2', {}, source ? logo('launcher', source, false) : null, text, el('span', { className: 'count' }, String(count)));
 
 // --- library ---
 function results() {
@@ -86,7 +96,7 @@ function results() {
   if (state.settings.groups) {
     for (const [source, label] of Object.entries(LAUNCHERS)) {
       const group = installed.filter((g) => g.source === source);
-      if (group.length) out.push(heading(label, group.length), shelf(group));
+      if (group.length) out.push(heading(label, group.length, source), shelf(group));
     }
   } else if (installed.length) out.push(heading('Games', installed.length), shelf(installed));
   if (gone.length) out.push(heading('Uninstalled', gone.length), shelf(gone));
@@ -145,7 +155,7 @@ const leave = () => { open = null; draw(); };
 function programList(id, kind, label, programs, names) {
   const name = (p) => names[p] || p.split(/[\\/]/).pop().replace(/\.(exe|lnk)$/i, '');
   return el('div', { className: 'card' }, el('h2', {}, label),
-    programs.map((p) => el('div', { className: 'item', title: p }, el('span', { className: 'grow' }, name(p)),
+    programs.map((p) => el('div', { className: 'item', title: p }, logo('program', p), el('span', { className: 'grow' }, name(p)),
       button('', async () => { await act('removeProgram', id, kind, p); draw(); }, 'icon', 'close'))),
     button('Add program', () => chooser(id, kind, label), '', 'plus'));
 }
@@ -192,9 +202,9 @@ async function gamePage() {
   return [
     el('div', { className: 'tools' }, button('Back', leave, 'back', 'back')),
     el('div', { className: 'card detail' }, art(g), el('div', { className: 'side' },
-      name,
+      el('div', { className: 'named' }, logo('icon', id), name),
       el('div', { className: 'facts' }, fact('Played', time(g.ms)), fact('Last played', when(g.lastPlayed)), fact('Longest session', time(info.longest)),
-        info.size ? fact('Size', bytes(info.size)) : null, fact('Launcher', LAUNCHERS[g.source])),
+        info.size ? fact('Size', bytes(info.size)) : null, fact('Launcher', el('span', { className: 'named' }, ['manual', 'minecraft'].includes(g.source) ? null : logo('launcher', g.source, false), LAUNCHERS[g.source]))),
       play,
       el('div', { className: 'row' },
         button(g.favourite ? 'Unfavourite' : 'Favourite', () => again('favourite', id, !g.favourite), '', 'star'),
@@ -227,7 +237,7 @@ function pick(stale = false, not = '') {
 // In full screen the cover is the button, so stopping asks in a box of its own.
 function askStop(g) {
   const cancel = button('Cancel', closeModal);
-  modal(el('div', { className: 'box' }, el('h2', {}, g.name),
+  modal(el('div', { className: 'box' }, el('h2', {}, logo('icon', g.id), g.name),
     el('div', { className: 'row' }, button('Stop', () => { closeModal(); act('stop', g.id); }, 'danger', 'stop'), cancel)));
   cancel.focus();
 }
@@ -271,7 +281,7 @@ async function statsPage() {
   const s = await call('stats');
   const number = (label, ms) => el('div', { className: 'card' }, el('strong', {}, time(ms)), el('span', {}, label));
   const top = (title, rows) => el('div', { className: 'card' }, el('h2', {}, title),
-    rows.length ? rows.map((r) => el('div', { className: 'item' }, el('span', { className: 'grow' }, r.name), el('b', {}, time(r.ms)))) : el('div', { className: 'empty' }, 'Nothing yet'));
+    rows.length ? rows.map((r) => el('div', { className: 'item' }, logo('icon', r.id), el('span', { className: 'grow' }, r.name), el('b', {}, time(r.ms)))) : el('div', { className: 'empty' }, 'Nothing yet'));
   return [
     el('div', { className: 'numbers' }, number('All time', s.total), number('Today', s.today), number('Last 7 days', s.week)),
     el('div', { className: 'pair' },

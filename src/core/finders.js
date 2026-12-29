@@ -87,7 +87,7 @@ function epic({ programData }) {
     if (!exists(m.InstallLocation)) continue;
     const key = [m.CatalogNamespace, m.CatalogItemId, m.AppName].map((p) => encodeURIComponent(p || '')).join('%3A');
     found.set(m.AppName, game('epic', m.AppName, m.DisplayName, {
-      size: Number(m.InstallSize) || 0, dirs: [path.resolve(m.InstallLocation)], catalogId: m.CatalogItemId,
+      size: Number(m.InstallSize) || 0, icon: m.LaunchExecutable ? path.join(m.InstallLocation, m.LaunchExecutable) : '', dirs: [path.resolve(m.InstallLocation)], catalogId: m.CatalogItemId,
       launch: { url: `com.epicgames.launcher://apps/${key}?action=launch&silent=true` },
     }));
   }
@@ -164,6 +164,7 @@ function riot({ system }) {
     const m = /^"?([^"]*RiotClientServices\.exe)"?.*--uninstall-product=([a-z0-9_.-]+).*--uninstall-patchline=([a-z0-9_.-]+)/i.exec(p.uninstall || '');
     if (!m || !p.location || !exists(p.location)) return null;
     return game('riot', `${m[2]}.${m[3]}`, p.name, {
+      icon: p.icon,
       dirs: [path.resolve(p.location)], launch: { exe: m[1], args: [`--launch-product=${m[2]}`, `--launch-patchline=${m[3]}`] },
     });
   }).filter(Boolean);
