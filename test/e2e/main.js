@@ -12,7 +12,7 @@ const until = async (what, fn, ms = 20000) => {
   throw new Error(`Timed out waiting for ${what}`);
 };
 
-module.exports = async ({ app, win, library, api }) => {
+module.exports = async ({ app, win, library, api, fakeUpdates }) => {
   const run = (js) => win.webContents.executeJavaScript(js);
   const shot = async (name) => { await sleep(700); fs.writeFileSync(path.join(out, `${name}.png`), (await win.webContents.capturePage()).toPNG()); };
   const click = (selector) => run(`document.querySelector(${JSON.stringify(selector)}).click()`);
@@ -46,6 +46,10 @@ module.exports = async ({ app, win, library, api }) => {
     // The library uses the width of the window.
     assert.ok(await run('document.querySelector("#main").clientWidth - document.querySelector(".tools").offsetWidth < 90'), 'space is wasted');
     if (child) { child.kill(); await until('game closed', () => !library.playing.has(game), 30000); }
+
+    // A press anywhere on ADD must reach ADD, not something invisible lying over it.
+    assert.ok(await run(`(() => { const b = [...document.querySelectorAll('.tools button')].find((x) => x.textContent === 'Add'); const r = b.getBoundingClientRect();
+      return [0.05, 0.3, 0.5, 0.95].every((x) => b.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height / 2))); })()`), 'something covers ADD');
 
     await click('.tools .toggle-switch input');
     await until('groups', () => run('[...document.querySelectorAll("#results h2")].some((h) => h.textContent.startsWith("Steam"))'));
@@ -85,6 +89,12 @@ module.exports = async ({ app, win, library, api }) => {
     await click('#nav button[title="Settings"]');
     await until('settings', () => run('!!document.querySelector(".settings")'));
     await shot('08-settings');
+    // An update is shown as it arrives, without leaving the page.
+    const shows = (text) => run(`document.querySelector('#main').textContent.includes(${JSON.stringify(text)})`);
+    fakeUpdates.emit('update-available', { version: '9.9.9' });
+    await until('downloading', () => shows('Downloading 9.9.9'), 5000);
+    fakeUpdates.emit('update-downloaded', { version: '9.9.9' });
+    await until('install button', () => shows('Restart and update'), 5000);
     await click('#nav button[title="Library"]');
     win.setSize(1920, 1050);
     await shot('10-wide');

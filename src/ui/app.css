@@ -49,7 +49,7 @@ body.float .time{font-size:24px;font-weight:bold;letter-spacing:2px;font-variant
 body.float small{display:block;font-size:9px;letter-spacing:3px;color:#999;text-transform:uppercase}
 body.float button{-webkit-app-region:no-drag;margin-left:auto;min-height:30px;width:30px;padding:0;box-shadow:none}
 .tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.tools input{flex:1;min-width:160px}
+.tools input[type=search]{flex:1;min-width:160px}
 .tools .switch{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--soft)}
 .tools button{min-height:44px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px}

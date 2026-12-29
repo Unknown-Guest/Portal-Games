@@ -47,7 +47,9 @@ async function start() {
     dir: dataDir, steamDir: () => env.steamDir, epicUrls: () => finders.epicCovers(env),
     fetch: (url, options) => net.fetch(url, options), allowed: () => library.data.settings.epicCovers,
   });
-  const updates = updater({ app, autoUpdater: app.isPackaged ? require('electron-updater').autoUpdater : null, onReady: () => push() });
+  // The automated check plays the part of the update server.
+  const fakeUpdates = test ? Object.assign(new (require('events'))(), { checkForUpdates: async () => {} }) : null;
+  const updates = updater({ app, autoUpdater: app.isPackaged ? require('electron-updater').autoUpdater : fakeUpdates, onChange: () => push() });
   const push = () => { if (win && !win.isDestroyed()) win.webContents.send('change'); };
 
   let scanning = null, version = 1;
@@ -138,7 +140,7 @@ async function start() {
   tray.on('click', show);
 
   const api = {
-    state: () => ({ ...library.view(), scanning: !!scanning, version, titlebar: process.platform === 'win32' }),
+    state: () => ({ ...library.view(), update: updates.get(), scanning: !!scanning, version, titlebar: process.platform === 'win32' }),
     stats: () => library.stats(),
     info: () => ({ ...updates.get(), startup: app.getLoginItemSettings(loginItem).openAtLogin }),
     scan: () => scan(),
@@ -192,5 +194,5 @@ async function start() {
   setInterval(async () => { await watch(); const is = library.playing.size > 0; if (wasPlaying && !is) { trayMenu(); push(); } wasPlaying = is; }, test ? 500 : 5000);
   // New installs show up without pressing anything.
   setInterval(scan, 15 * 60000);
-  if (!app.isPackaged && process.env.PORTAL_GAMES_TEST) require(path.resolve(process.env.PORTAL_GAMES_TEST))({ app, win, library, api, test, scan });
+  if (!app.isPackaged && process.env.PORTAL_GAMES_TEST) require(path.resolve(process.env.PORTAL_GAMES_TEST))({ app, win, library, api, test, scan, fakeUpdates });
 }
